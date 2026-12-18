@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="EventDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/event_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "lunch_tip"
+title = "Lunch tip"
+kind = "say"
+from = "priya"
+text = "lunch is 12:00 to 12:45 and nobody checks where you are. your front door is in the living room. shops over the road, a park at the end. go outside, it helps."
+once = true
+schedule = [{"day": 0, "at": 716}]

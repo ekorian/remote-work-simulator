@@ -40,6 +40,7 @@ const PEOPLE := [
 	{"id": "brenda", "npc": "brenda", "at": Vector3(13.6, 0, 9.3), "yaw": 90.0, "hours": [[550, 590], [840, 870]]},
 	{"id": "martin", "npc": "martin", "at": Vector3(16.3, 0, 9.3), "yaw": -90.0, "hours": [[630, 648]]},
 	{"id": "priya", "npc": "priya", "at": Vector3(-12.6, 0, 20.4), "yaw": -90.0, "hours": [[1085, 1130]]},
+	{"id": "clerk_tabac", "name": "Tobacconist", "at": Vector3(-10.7, 0, 6.35), "yaw": 180.0, "lines": "clerk_tabac", "shop": "tabac"},
 ]
 
 
@@ -50,6 +51,7 @@ static func build(apt: Apartment) -> void:
 	for id in SHOPS:
 		_shop(apt, str(id))
 	_street(apt)
+	_tabac(apt)
 	_park(apt)
 	_backdrop(apt)
 
@@ -277,6 +279,66 @@ static func _street(apt: Apartment) -> void:
 	Kit.solid(apt, Vector3(0.44, 0.2, 0.44), Vector3(-6.9, 0.1, 16.6))
 	apt._bin_trigger(Vector3(-6.9, 0.72, 16.6), 0.24)
 	apt._block(Rect2(-7.15, 16.35, 0.5, 0.5))
+
+
+static func _tabac(apt: Apartment) -> void:
+	## A kiosk against the neighbour's wall, next door: cigarettes, bottles,
+	## and a shelf of things that are legal here. Everything is on the counter.
+	var cx := -10.4
+	var front := 7.0
+	var x0 := cx - 1.6
+	var x1 := cx + 1.6
+	var wood := Color("5b4636")
+	var red := Color("c0392b")
+	_wall(apt, x0 - 0.12, x0, 5.78, front + 0.25, 2.3, wood)
+	_wall(apt, x1, x1 + 0.12, 5.78, front + 0.25, 2.3, wood)
+	_wall(apt, x0, x1, 5.78, 5.9, 2.3, wood.darkened(0.15))
+	var counter := apt._prop(Vector3(cx, 0, front), 0.0, Vector2(3.2, 0.5), 1.0, "Tabac")
+	Kit.box(counter, Vector3(3.2, 0.96, 0.5), Vector3(0, 0.48, 0), red.darkened(0.2))
+	Kit.box(counter, Vector3(3.3, 0.05, 0.62), Vector3(0, 0.985, 0), Apartment.C_WOOD_LIGHT)
+	for i in 8:
+		Kit.box(counter, Vector3(0.2, 0.9, 0.01), Vector3(-1.4 + i * 0.4, 0.47, 0.256), Color("f4f0e6"))        # stripes
+	# A roof with a striped awning, and the red lozenge every tabac hangs out.
+	var roof := Kit.box(apt, Vector3(3.6, 0.12, 1.7), Vector3(cx, 2.36, 6.5), wood.darkened(0.2))
+	roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var shade := Kit.box(apt, Vector3(3.5, 0.08, 0.9), Vector3(cx, 2.2, front + 0.55), red)
+	shade.rotation.x = 0.26
+	var sign := Label3D.new()
+	sign.text = "TABAC"
+	sign.font = UI.font_title if UI.font_title != null else null
+	sign.font_size = 96
+	sign.pixel_size = 0.0042
+	sign.outline_size = 14
+	sign.outline_modulate = Color("2f2c3e")
+	sign.modulate = Color("fff6e0")
+	sign.position = Vector3(cx, 2.86, front + 0.3)
+	apt.add_child(sign)
+	Kit.cyl(apt, 0.03, 0.7, Vector3(x1 + 0.45, 2.3, front + 0.2), Apartment.C_DARK, 6).rotation.z = PI / 2.0
+	var lozenge := Kit.box(apt, Vector3(0.46, 0.46, 0.07), Vector3(x1 + 0.7, 2.0, front + 0.2), red, 0.6, 0.5)
+	lozenge.rotation.z = PI / 4.0
+	lozenge.scale = Vector3(0.7, 1.0, 1.0)
+	apt.lamps.append(Kit.lamp(apt, Vector3(cx, 2.1, front + 0.1), Color("ffd9a0"), 1.4, 5.0))
+	apt.ceiling_lights.append(Kit.lamp(apt, Vector3(cx, 2.0, 6.4), Color("fff1cf"), 0.7, 3.5))
+	# Behind the tobacconist: cartons, bottles, a jar of something green. For show.
+	for row in 3:
+		Kit.box(apt, Vector3(3.0, 0.04, 0.22), Vector3(cx, 1.05 + row * 0.4, 6.03), Apartment.C_WOOD_LIGHT)
+		for i in 9:
+			var w := 0.2 + 0.05 * ((i + row) % 3)
+			var tint: Color = [red, Color("f4f0e6"), Color("3d6b8f"), Color("d9a441"), Color("5aa55f")][(i * 2 + row) % 5]
+			if row == 2 and i % 3 == 0:
+				Kit.cyl(apt, 0.05, 0.26, Vector3(cx - 1.3 + i * 0.33, 1.2 + row * 0.4, 6.03), Color("2f5a3c"), 8, 0.03)
+			else:
+				Kit.box(apt, Vector3(w, 0.16 + 0.05 * (i % 2), 0.16), Vector3(cx - 1.3 + i * 0.33, 1.16 + row * 0.4 + 0.025 * (i % 2), 6.03), tint)
+	# The till: this is the shop, as far as the rules go.
+	var till := apt._thing("tabac", counter, Vector3(1.3, 1.01, -0.02), Vector3(0.5, 0.45, 0.5), Vector3(0, 0.2, 0), Vector3(-0.2, -1.01, 1.1))
+	Kit.box(till, Vector3(0.32, 0.15, 0.3), Vector3(0, 0.075, 0), Apartment.C_DARK)
+	Kit.box(till, Vector3(0.26, 0.18, 0.04), Vector3(0, 0.24, -0.08), Apartment.C_DARK).rotation.x = 0.4
+	Kit.box(till, Vector3(0.2, 0.12, 0.01), Vector3(0, 0.25, -0.055), Color("5ad17a"), 0.4, 1.6).rotation.x = 0.4
+	var slots: Array = []
+	for i in 6:
+		var sx := cx - 1.35 + i * 0.4
+		slots.append({"pos": Vector3(sx, 1.015, front + 0.02), "yaw": 0.0, "stand": Vector3(sx, 0, front + 1.15)})
+	apt.parts["slots_tabac"] = slots
 
 
 static func _pine(apt: Apartment, pos: Vector3, s: float = 1.0, turn: float = 0.0) -> Node3D:

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CharacterDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/character_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "offermane"
+display_name = "Offermane"
+tagline = "A very large man with a very small work ethic"
+blurb = "Tall, wide, bearded, and one tooth short of a full set. He took the remote job for the fridge commute."
+order = 0
+look = {"name": "Offermane", "skin": 1, "hair": 0, "hair_color": 8, "shirt": 3, "pants": 1, "accessory": 0, "height": 1.13, "build": 2.0, "beard": 2, "tooth_gap": true}
+habits = ["drink"]
+traits = {"stomach": 1.6, "food": 1.25, "leisure": 1.1, "speed": 0.86, "walk_cost": 1.5}
+perks = ["Bottomless: 60% more room in his stomach, and food does 25% more.", "Sofa-shaped: lounging heals 10% more."]
+flaws = ["Slow, and walking costs him half as much energy again.", "Needs a beer in him: keep the Drink bar up."]
+kit = ["beer_can", "beer_can"]
+story = ["Offermane lost a tooth to a frozen pizza in March and never mentioned it to anyone.", "SynerCorp hired him remotely after a video interview in which the camera only showed his beard.", "He has not opened the onboarding document. He has opened the fridge eleven times."]
+voice = "offermane"

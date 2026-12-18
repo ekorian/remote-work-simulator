@@ -92,6 +92,19 @@ func _draw() -> void:
 			draw_circle(Vector2(0.35, 0.36) * s, 0.16 * s, c)
 			draw_circle(Vector2(0.67, 0.36) * s, 0.16 * s, c)
 			draw_rect(Rect2(Vector2(0.14, 0.58) * s, Vector2(0.74, 0.28) * s), c)
+		"smoke":
+			draw_rect(Rect2(Vector2(0.06, 0.6) * s, Vector2(0.62, 0.17) * s), c)
+			draw_rect(Rect2(Vector2(0.72, 0.6) * s, Vector2(0.2, 0.17) * s), Color(c, 0.55))
+			draw_polyline(_pts([[0.8, 0.5], [0.72, 0.36], [0.86, 0.24], [0.78, 0.08]], s), c, w, true)
+		"drink":
+			draw_colored_polygon(_pts([[0.2, 0.2], [0.72, 0.2], [0.66, 0.9], [0.26, 0.9]], s), c)
+			draw_arc(Vector2(0.72, 0.5) * s, 0.16 * s, -PI * 0.5, PI * 0.5, 12, c, w, true)
+			draw_rect(Rect2(Vector2(0.2, 0.08) * s, Vector2(0.52, 0.1) * s), Color(c, 0.6))
+		"weed":
+			for a in [-1.1, -0.55, 0.0, 0.55, 1.1]:
+				var tip := Vector2(0.5, 0.74) * s + Vector2.from_angle(-PI / 2.0 + a) * (0.62 - absf(a) * 0.2) * s
+				draw_line(Vector2(0.5, 0.74) * s, tip, c, w * 1.5, true)
+			draw_line(Vector2(0.5, 0.74) * s, Vector2(0.5, 0.96) * s, c, w, true)
 		"moon":
 			draw_circle(Vector2(0.5, 0.5) * s, 0.4 * s, c)
 			draw_circle(Vector2(0.64, 0.4) * s, 0.32 * s, Color(0.08, 0.094, 0.1))

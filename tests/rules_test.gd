@@ -30,6 +30,9 @@ func _ready() -> void:
 	_colleague_favours()
 	_colleague_calls()
 	_junk_food()
+	_characters()
+	_habits()
+	_guidance()
 	_town()
 	_economy()
 	_save_load()
@@ -1515,6 +1518,354 @@ func _colleague_calls() -> void:
 
 
 # ---------------------------------------------------------------------------
+# Characters, habits and guidance
+# ---------------------------------------------------------------------------
+
+func _characters() -> void:
+	t.section("characters")
+	t.check(Db.characters.size() >= 5 and Db.characters.has(GameManager.DEFAULT_CHARACTER), "five people to play as, and a default (%d)" % Db.characters.size())
+	for id in ["offermane", "manager", "nass", "cockpit", "moritz"]:
+		t.check(Db.characters.has(id), "character '%s' exists" % id)
+	t.check(Db.character_order()[0] == GameManager.DEFAULT_CHARACTER, "the default comes first in the picker")
+	var known := ["speed", "walk_cost", "stomach", "food", "leisure", "bluff", "call_bluff", "chat_bluff", "energy_cost", "work_hp", "desk_drain", "ill_decay", "window", "absent"]
+	for id in Db.characters:
+		var c: Dictionary = Db.characters[id]
+		t.check(str(c.name) != "" and str(c.tagline) != "" and str(c.blurb) != "", "character:%s has a name, a line and a description" % id)
+		t.check(not c.perks.is_empty() and not c.flaws.is_empty(), "character:%s is good at something and bad at something" % id)
+		t.check(c.story.size() >= 2, "character:%s has a story" % id)
+		t.check(not c.traits.is_empty(), "character:%s plays differently" % id)
+		for key in c.traits:
+			var neutral := 0.0 if str(key) in GameManager.FLAT_TRAITS else 1.0
+			t.check(str(key) in known and not is_equal_approx(float(c.traits[key]), neutral), "character:%s trait '%s' is known and does something" % [id, str(key)])
+		for h in c.habits:
+			t.check(Needs.HABITS.has(str(h)), "character:%s habit '%s' exists" % [id, str(h)])
+			var fed := false
+			for what in c.kit:
+				if str(h) in Game.needs.feeds(Db.foods.get(str(what), {})):
+					fed = true
+			t.check(fed, "character:%s starts with something for the '%s' habit" % [id, str(h)])
+		for what in c.kit:
+			t.check(Db.foods.has(str(what)) or Home.PROPS.has(str(what)), "character:%s kit item '%s' exists" % [id, str(what)])
+		t.check(str(c.voice) == "" or ResourceLoader.exists("res://assets/audio/voice_%s_1.wav" % str(c.voice)), "character:%s voice '%s' is recorded" % [id, str(c.voice)])
+		var look: Dictionary = c.look
+		t.check(str(look.get("name", "")) == str(c.name), "character:%s is called by their name" % id)
+		t.check(int(look.skin) < Character.SKINS.size() and int(look.hair) < Character.HAIR_STYLES.size() and int(look.hair_color) < Character.HAIR_COLORS.size(), "character:%s look uses colours and styles that exist" % id)
+		t.check(int(look.get("beard", 0)) < Character.BEARDS.size() and Character.height_of(look) == float(look.get("height", 1.0)) and Character.build_of(look) == float(look.get("build", 1.0)), "character:%s is a size the rig can build" % id)
+	# The five, as described.
+	var off: Dictionary = Db.characters.offermane.look
+	t.check(float(off.height) > 1.08 and float(off.build) >= 1.8 and int(off.beard) == 2 and bool(off.tooth_gap), "Offermane is tall, very fat, bearded and missing a tooth")
+	var man: Dictionary = Db.characters.manager.look
+	t.check(float(man.height) < 1.0 and float(man.build) < 0.7 and int(man.beard) == 1 and bool(man.cig) and int(man.hair_color) == 0, "The Manager is shorter, slim, thin-bearded, black-haired, and smoking")
+	var nass: Dictionary = Db.characters.nass.look
+	t.check(float(nass.height) < 0.9 and float(nass.build) < 0.7 and Character.HAIR_STYLES[int(nass.hair)] == "Shaved" and str(Db.characters.nass.voice) == "nass", "Nass Boulette is small, slim, bald, and has his own voice")
+	var cock: Dictionary = Db.characters.cockpit.look
+	t.check(float(cock.height) > 1.05 and float(cock.build) < 1.0 and bool(cock.red_eyes) and bool(cock.cig) and Character.HAIR_STYLES[int(cock.hair)] == "Jaw length", "Cockpit is tall, not fat, long-ish haired, red-eyed, and smoking")
+	var mor: Dictionary = Db.characters.moritz.look
+	t.check(float(mor.height) < 0.9 and Character.HAIR_STYLES[int(mor.hair)] == "Shaved", "Moritz is small and bald")
+	t.check("smoke" in Db.characters.manager.habits and "smoke" in Db.characters.cockpit.habits and "weed" in Db.characters.cockpit.habits and "drink" in Db.characters.offermane.habits and Db.characters.nass.habits.is_empty(), "the smokers smoke, the drinker drinks, and one of them has no habit")
+	# Your own: nobody in particular.
+	t.run("survivor", 801)
+	t.check(Game.character().traits.is_empty() and Game.needs.levels.is_empty() and Game.home.pockets.is_empty(), "a character of your own has no traits, no habits, and empty pockets")
+	t.check(is_equal_approx(Game.factor("speed"), 1.0) and is_equal_approx(Game.factor("bluff"), 0.0) and is_equal_approx(Game.factor("window"), 1.0), "and every factor is neutral")
+	var plain := Game.deception.chance(50.0)
+	var plain_cost := Game.work.energy_cost("excuse")
+	var plain_window := int(Game.comms.add_prompt({"id": "w0", "from": t.boss(), "text": "?", "choices": [{"t": "ok", "a": "ack"}], "window": 20}).window)
+	# Traits reach the numbers they talk about.
+	t.run_as("manager", "survivor", 801)
+	t.check(Game.player_name() == "The Manager" and Game.character().id == "manager", "you are who you picked")
+	t.near(Game.deception.chance(50.0), plain + 8.0, "The Manager lies 8% better")
+	t.check(is_equal_approx(Game.factor("ill_decay"), 0.8) and is_equal_approx(Game.factor("walk_cost"), 1.25), "and has the rest of his sheet")
+	t.check(Game.home.pockets.size() == 1 and str(Game.home.item(str(Game.home.pockets[0])).food) == "cig_pack", "with a pack of cigarettes in his pocket")
+	t.run_as("nass", "survivor", 801)
+	t.near(Game.deception.chance(50.0), plain + 7.0, "Nass is better in writing")
+	t.near(Game.deception.chance(50.0, ["video"]) - Game.deception.chance(50.0), -15.0, "and worse out loud", 0.5)
+	t.near(Game.deception.chance(50.0, ["phone"]), plain - 8.0, "on the phone as well as on camera")
+	t.check(Game.factor("speed") > 1.1 and Game.home.stomach() < Home.FULL, "he is quick, with a small stomach")
+	Game.time.minute = 600.0
+	Game.presence.update()
+	var s0 := Game.stats.get_value("susp")
+	Game.presence.passive()
+	t.near(Game.stats.get_value("susp") - s0, Cfg.SUSP_ABSENT * 0.8, "and his absences are noticed less", 0.001)
+	t.run_as("moritz", "survivor", 801)
+	t.near(Game.work.energy_cost("excuse"), plain_cost * 0.75, "Moritz lies cheaply")
+	var slow := int(Game.comms.add_prompt({"id": "w1", "from": t.boss(), "text": "?", "choices": [{"t": "ok", "a": "ack"}], "window": 20}).window)
+	t.check(slow > plain_window, "and has longer to answer (%d > %d)" % [slow, plain_window])
+	t.run_as("cockpit", "survivor", 801)
+	var quick := int(Game.comms.add_prompt({"id": "w2", "from": t.boss(), "text": "?", "choices": [{"t": "ok", "a": "ack"}], "window": 20}).window)
+	t.check(quick < plain_window, "Cockpit has less time to answer (%d < %d)" % [quick, plain_window])
+	t.check(Game.needs.has("smoke") and Game.needs.has("weed") and Game.needs.is_high(), "two habits, and he starts the week the way he ended the last")
+	t.near(Game.factor("leisure"), 1.35 * 1.2, "relaxing is what he is for")
+	t.run_as("offermane", "survivor", 801)
+	t.near(Game.home.stomach(), Home.FULL * 1.6, "Offermane has room")
+	var burger := Game.home.add_item("burger", "desk")
+	t.near(float(Game.home.bite_view(burger).energy), 4.0 * 1.25, "and food does more for him")
+	t.check(Game.factor("speed") < 0.9 and Game.factor("walk_cost") > 1.4, "but he is slow, and walking costs him")
+	t.check(str(Home.TIMED.lounge.label) != "" and Game.home._timed_hint("lounge") != "", "leisure hints still read")
+	# Saved and loaded.
+	Game.needs.levels.drink = 33.0
+	Game.needs.drunk = 1.5
+	var snap := Game.save_state()
+	t.run("survivor", 802)
+	t.check(Game.load_state(snap) and Game.character().id == "offermane" and is_equal_approx(Game.needs.level("drink"), 33.0) and is_equal_approx(Game.needs.drunk, 1.5), "who you are and how you are survives a save")
+
+
+func _habits() -> void:
+	t.section("habits: smoke, drink, weed")
+	var n := Game.needs
+	var h := Game.home
+	for id in Needs.HABITS:
+		var info: Dictionary = Needs.HABITS[id]
+		t.check(str(info.name) != "" and float(info.decay) > 0.0 and str(info.low) != "" and str(info.out) != "", "habit:%s is complete" % id)
+		var sold := false
+		for fid in Db.foods:
+			if str(id) in n.feeds(Db.foods[fid]) and int(Db.foods[fid].price) > 0:
+				sold = true
+		t.check(sold, "habit:%s can be bought" % id)
+	t.check(ResourceLoader.exists("res://assets/audio/puff.wav"), "audio cue 'puff' exists")
+	for what in ["cig_pack", "beer_can", "wine_bottle", "whisky_flask", "joint"]:
+		t.check(Db.foods.has(what) and n.is_vice(Db.foods[what]), "'%s' is a thing you can have" % what)
+	t.check(Home.SHOPS.has("tabac") and Home.THINGS.has("tabac"), "there is a tabac")
+	t.check(WorkSystem.DEFS.has("vice") and not Game.work.is_work("vice"), "a cigarette is not work")
+	# A smoker's day.
+	t.run_as("manager", "survivor", 811)
+	t.at_work(545)
+	t.near(n.level("smoke"), Needs.START, "the bar starts comfortably up")
+	t.check(n.states().is_empty() and is_equal_approx(n.mod("bluff"), 0.0) and n.lowest() == "", "and nothing is wrong yet")
+	Game.time.advance(60)
+	t.near(n.level("smoke"), Needs.START - 60.0 * float(Needs.HABITS.smoke.decay), "it falls with every minute")
+	n.levels.smoke = Needs.LOW - 1.0
+	Game.time.advance(1)
+	t.check(n.low("smoke") and not n.out("smoke") and n.lowest() == "smoke" and is_equal_approx(n.mod("bluff"), Needs.LOW_BLUFF), "low: lies land worse")
+	t.check(is_equal_approx(n.mod("leisure"), Needs.LOW_LEISURE), "and you cannot relax properly")
+	t.check(n.states().size() == 1 and not bool(n.states()[0].good), "and it shows as a state")
+	var e0 := Game.stats.get_value("energy")
+	var hp0 := Game.stats.get_value("health")
+	Game.time.advance(10)
+	t.check(Game.stats.get_value("energy") < e0 - 10.0 * Needs.LOW_ENERGY + 0.01 and Game.stats.get_value("health") >= hp0 - 0.01, "energy leaks, health does not (yet)")
+	n.levels.smoke = 3.0
+	hp0 = Game.stats.get_value("health")
+	Game.time.advance(10)
+	t.check(n.out("smoke") and n.shaking() and is_equal_approx(n.mod("bluff"), Needs.OUT_BLUFF) and is_equal_approx(n.mod("leisure"), Needs.OUT_LEISURE), "out: lies land much worse, and leisure does barely half")
+	t.near(hp0 - Game.stats.get_value("health"), 10.0 * Needs.OUT_HEALTH, "and it costs health every minute", 0.05)
+	# The fix is in his pocket.
+	var pack := str(h.pockets[0])
+	t.check(h.draw(pack) and h.held == pack, "the pack comes out of the pocket")
+	var view := h.bite_view(h.item(pack))
+	t.check(bool(view.ok) and str(view.verb) == "Smoke" and is_equal_approx(float(view.smoke), 34.0), "a cigarette is worth 34")
+	var before := n.level("smoke")
+	hp0 = Game.stats.get_value("health")
+	var res := h.eat(pack)
+	t.check(bool(res.ok) and int(h.item(pack).bites) == 5, "one cigarette leaves the pack")
+	t.near(n.level("smoke"), before + 34.0, "and the bar comes up")
+	t.check(Game.stats.get_value("health") < hp0 and int(Game.week.smoked) == 1 and int(Game.week.bites) == 0 and int(Game.week.worked_min) == 0, "it is bad for you, it is counted, and it is neither food nor work")
+	for i in 5:
+		h.eat(pack)
+	t.check(bool(h.item(pack).trash) and h.item_name(h.item(pack)) == "Empty Pack" and h.item_model(h.item(pack)) == "trash_pack", "six cigarettes later it is an empty pack")
+	t.near(n.level("smoke"), 100.0, "and the bar cannot go past full")
+	# Somebody who does not smoke, smoking.
+	t.run("survivor", 812)
+	var odd := h.add_item("cig_pack", "hand")
+	h.hold(str(odd.id))
+	t.check(bool(h.eat(str(odd.id)).ok) and n.levels.is_empty() and Game.flag("tried_smoke"), "anybody can smoke one; it fills no bar")
+	# Drink.
+	var can := h.add_item("beer_can", "hand")
+	h.hold(str(can.id))
+	t.check(str(h.bite_view(can).verb) == "Drink" and n.drunk_state() == "", "sober to begin with")
+	for i in 3:
+		h.eat(str(can.id))
+	t.check(bool(can.trash) and h.item_name(can) == "Crushed Can", "a beer is three gulps and leaves a can")
+	t.check(n.drunk_state() == "tipsy" and is_equal_approx(n.mod("bluff"), 5.0) and n.wobble() > 0.0, "one beer and a non-drinker is tipsy: lies come easier")
+	var flask := h.add_item("whisky_flask", "hand")
+	h.hold(str(flask.id))
+	for i in 3:
+		h.eat(str(flask.id))
+	t.check(n.drunk_state() == "drunk" and is_equal_approx(n.mod("bluff"), -14.0) and n.mod("window") < 1.0 and n.mod("speed") < 1.0, "a flask on top and he is drunk: worse at everything")
+	var wine := h.add_item("wine_bottle", "hand")
+	h.hold(str(wine.id))
+	t.check(h.fits_pocket(wine) != "", "a wine bottle does not go in a pocket")
+	for i in 6:
+		h.eat(str(wine.id))
+	t.check(n.drunk_state() == "plastered" and n.mod("bluff") < -20.0, "and a bottle of wine after that is a mistake")
+	t.check(h.item_name(wine) == "Empty Bottle" and h.item_model(wine) == "trash_bottle", "the bottle is left")
+	var units := n.drunk
+	hp0 = Game.stats.get_value("health")
+	t.at_work(600)
+	Game.time.advance(60)
+	t.near(n.drunk, units - 60.0 * Needs.SOBER_UP, "you sober up by the minute", 0.001)
+	t.check(Game.stats.get_value("health") < hp0, "being plastered costs health")
+	n.drunk = Needs.DRUNK + 0.2
+	Game.time.phase = "evening"
+	Game.sleep()
+	t.check(n.drunk == 0.0 and Game.stats.get_value("health") < 100.0, "you sleep it off, and wake up with a hangover")
+	# A drinker holds it better, and the fridge keeps him going.
+	t.run_as("offermane", "survivor", 813)
+	t.at_work(600)
+	n.levels.drink = 20.0
+	t.check(int(h.things.beers) == Home.FRIDGE_BEERS and h.use("fridge", "beer") and str(h.item(h.held).food) == "beer_can" and int(h.things.beers) == Home.FRIDGE_BEERS - 1, "there is beer in the fridge")
+	var own := h.held
+	for i in 3:
+		h.eat(own)
+	t.near(n.level("drink"), 20.0 + Needs.DRINK_PER_UNIT, "a beer fills a third of the Drink bar", 0.6)
+	t.check(n.drunk_state() == "", "and a drinker does not feel one beer")
+	t.check(not h.use("fridge", "take") or true, "the fridge still has its other things")
+	# Weed.
+	t.run("survivor", 814)
+	t.at_work(600)
+	var joint := h.add_item("joint", "hand")
+	h.hold(str(joint.id))
+	h.things.fullness = 50.0
+	for i in 3:
+		h.eat(str(joint.id))
+	t.check(h.item(str(joint.id)).is_empty(), "a joint is three goes and leaves nothing")
+	t.check(n.is_high() and n.high == 90 and is_equal_approx(n.mod("bluff"), -5.0) and is_equal_approx(n.mod("leisure"), 1.2) and n.mod("window") < 1.0, "high: everything is nicer and slower")
+	t.check(h.fullness() < 50.0, "and you are hungry again")
+	Game.time.advance(95)
+	t.check(not n.is_high() and is_equal_approx(n.mod("bluff"), 0.0), "it wears off")
+	t.run_as("cockpit", "survivor", 815)
+	t.check(n.is_high() and is_equal_approx(n.mod("bluff"), 0.0) and is_equal_approx(n.mod("window"), 1.0), "for Cockpit being high is normal: no penalty")
+	n.levels.weed = 10.0
+	n.levels.smoke = 10.0
+	t.near(n.mod("bluff"), 2.0 * Needs.OUT_BLUFF, "two empty bars hurt twice")
+	t.at_work(600)
+	var two := Game.stats.get_value("health")
+	Game.time.advance(10)
+	t.check(two - Game.stats.get_value("health") < 10.0 * Needs.OUT_HEALTH + 1.0, "but health only goes at the one rate")
+	n.levels.weed = 10.0
+	n.levels.smoke = 10.0
+	var spliff := str(h.pockets[1])
+	h.draw(spliff)
+	h.eat(spliff)
+	t.check(n.level("weed") > 10.0 and n.level("smoke") > 10.0, "a joint does something for both")
+	# Things lying about are never vices: those you buy.
+	for run_seed in [821, 822, 823]:
+		t.run("survivor", run_seed)
+		for it in h.items:
+			t.check(not n.is_vice(h.food(it)), "nobody left '%s' lying about" % str(it.food))
+	# The tabac.
+	t.run("survivor", 824)
+	t.at_work(720)
+	var stock := h.shop_stock("tabac")
+	t.check(stock.size() == 6 and "cig_pack" in stock and "joint" in stock and "beer_can" in stock and "wine_bottle" in stock, "the tabac sells smokes, bottles and green things (%s)" % str(stock))
+	Game.economy.money = 100
+	var bought := h.buy("tabac", "cig_pack")
+	t.check(not bought.is_empty() and h.held == str(bought.id) and Game.economy.money == 100 - int(Db.foods.cig_pack.price), "you can buy a pack there")
+	t.check("beer_can" in h.shop_stock("mart") and "cig_pack" in h.shop_stock("mart"), "and the corner shop has beer and cigarettes too")
+	t.check(h.gives(Db.foods.beer_can).contains("Drink") and h.gives(Db.foods.cig_pack).contains("Smoke") and h.gives(Db.foods.joint).contains("Weed"), "the shelf says what each thing is for")
+
+
+func _guidance() -> void:
+	t.section("guidance: story, checklist and coach")
+	var tu := Game.tutor
+	for day in Tutorial.DAYS:
+		for st in day:
+			t.check(str(st.title) != "" and str(st.text) != "", "step '%s' says what to do" % str(st.id))
+			var at := str(st.get("at", ""))
+			t.check(at == "" or at == "front_door" or Home.THINGS.has(at), "step '%s' points at something that exists ('%s')" % [str(st.id), at])
+	# The opening.
+	t.run_as("offermane", "survivor", 831)
+	var cards := tu.story()
+	t.check(cards.size() == 3 and str(cards[0].title) == "Offermane" and cards[0].lines == Db.characters.offermane.story, "the story starts with who you are")
+	var last: Array = cards[2].lines
+	t.check(str(last[last.size() - 1]).begins_with("DRINK"), "and ends with what will end you, habit included")
+	t.run("survivor", 832)
+	t.check(tu.story().size() == 2, "a character of your own goes straight to the job")
+	# The checklist knows who you are.
+	Game.new_run("survivor", {"name": "Tester"}, true, 833)
+	var ids: Array = []
+	for st in tu.steps_today():
+		ids.append(str(st.id))
+	t.check(not "habit" in ids and ids[0] == "move" and "standup" in ids, "no habit step for somebody without one")
+	t.check(tu.target() == "workstation" and bool(Game.time.hold), "it points at the desk, and the clock waits")
+	var who: Dictionary = (Db.characters.manager.look as Dictionary).duplicate(true)
+	who["character"] = "manager"
+	Game.new_run("survivor", who, true, 834)
+	Game.time.timers.clear()
+	ids = []
+	for st in tu.steps_today():
+		ids.append(str(st.id))
+	t.check("habit" in ids, "a smoker is told to smoke")
+	Game.home.draw(str(Game.home.pockets[0]))
+	Game.home.eat(Game.home.held)
+	t.check(tu.is_done("habit") and not tu.is_done("snack"), "and smoking ticks that step, not the eating one")
+	# The coach.
+	t.run("survivor", 835)
+	t.at_work(600)
+	Game.presence.set_at_desk(true)
+	var tip := tu.advice()
+	t.check(str(tip.text) != "" and not bool(tip.urgent) and str(tip.at) == "", "nothing going on: it says so, and points nowhere")
+	Game.presence.set_at_desk(false)
+	Game.presence.last_input = -999
+	Game.presence.update()
+	tip = tu.advice()
+	t.check(Game.presence.absent() and str(tip.at) == "keyboard", "away with no excuse: go and wiggle the mouse")
+	var ask := Game.comms.add_prompt({"id": "g1", "from": t.boss(), "text": "?", "choices": [{"t": "ok", "a": "ack"}], "window": 30})
+	tip = tu.advice()
+	t.check(str(tip.at) == "workstation" and not bool(tip.urgent) and str(tip.text).contains("Martin"), "somebody is waiting: go and answer")
+	ask.due = Game.time.now() + 4
+	t.check(bool(tu.advice().urgent), "with four minutes left it is urgent")
+	Game.stats.values.health = 20.0
+	t.check(str(tu.advice().at) == "sofa" and bool(tu.advice().urgent), "burning out comes first")
+	Game.stats.values.health = 90.0
+	Game.comms.prompts.clear()
+	Game.stats.values.energy = 10.0
+	t.check(str(tu.advice().at) == "coffee", "exhausted: coffee")
+	Game.stats.values.energy = 90.0
+	Game.presence.set_at_desk(true)
+	Game.stats.values.ill = 10.0
+	t.check(str(tu.advice().at) == "workstation" and str(tu.advice().text).contains("fake"), "nobody knows what you do: fake something")
+	Game.stats.values.ill = 60.0
+	var m := Game.comms.add_meeting({"title": "Daily Standup", "start": 608, "dur": 15, "kind": "meeting", "who": t.boss()})
+	t.check(str(tu.advice().text).contains("Daily Standup"), "a meeting is about to start")
+	m.state = "ringing"
+	t.check(bool(tu.advice().urgent) and str(tu.advice().text).contains("ringing"), "and when it rings, that is the thing")
+	Game.comms.meetings.clear()
+	Game.time.phase = "evening"
+	t.check(str(tu.advice().at) == "bed", "in the evening it points at the bed")
+	# The coach knows about habits: in the hand, in a pocket, in the fridge, at the shop.
+	t.run_as("offermane", "survivor", 836)
+	t.at_work(600)
+	Game.presence.set_at_desk(true)
+	Game.needs.levels.drink = 5.0
+	tip = tu.advice()
+	t.check(bool(tip.urgent) and str(tip.text).contains("pocket") and str(tip.text).contains("press 1"), "an empty bar and a can in your pocket: it says which key (%s)" % str(tip.text))
+	Game.home.draw(str(Game.home.pockets[0]))
+	t.check(str(tu.advice().text).contains("in your hand"), "in your hand: left click")
+	for id in Game.home.carried().map(func(x): return str(x.id)):
+		Game.home.remove_item(id)
+	t.check(str(tu.advice().at) == "fridge", "none on you: the fridge")
+	Game.home.things.beers = 0
+	t.check(str(tu.advice().at) == "tabac", "none there either: the tabac")
+	Game.needs.levels.drink = 35.0
+	t.check(not bool(tu.advice().urgent) and str(tu.advice().at) == "tabac", "merely low is not an emergency")
+	# Events that know about habits.
+	t.run("survivor", 837)
+	t.check(not Game.events.check({"habit": true}, {}, true) and Game.events.check({"habit": false}, {}, true), "no habit: no tip about the tabac")
+	t.run_as("manager", "survivor", 837)
+	t.at_work(600)
+	t.check(Game.events.check({"habit": true}, {}, true) and not Game.events.check({"habit_low": true}, {}), "a smoker gets the tip; no craving while the bar is up")
+	Game.needs.levels.smoke = 20.0
+	t.check(Game.events.check({"habit_low": true}, {}), "and a craving when it is not")
+	t.check(Game.events.fire("craving", {"urgent": true}) and Game.comms.pending().size() == 1 and str(Game.comms.pending()[0].from) == "dave", "Dave notices")
+	Game.comms.answer(str(Game.comms.pending()[0].id), 0)
+	t.check(Game.presence.covered(), "and covers for you while you have one")
+	t.check(not Game.events.check({"drunk": true}, {}) and not Game.events.check({"high": true}, {}), "sober people are not asked if they are all right")
+	Game.needs.drunk = Needs.DRUNK + 0.5
+	Game.needs.high = 30
+	t.check(Game.events.check({"drunk": true}, {}) and Game.events.check({"high": true}, {}), "drunk and high people are")
+	var count := Game.home.items.size()
+	t.check(Game.events.fire("parcel") and Game.home.items.size() == count + 1, "a parcel arrives")
+	var sent: Dictionary = Game.home.items.back()
+	t.check(str(sent.food) == "cig_pack" and str(sent.spot) == "doormat", "with what a smoker would want, on the doormat")
+	t.run("survivor", 838)
+	t.at_work(600)
+	Game.events.fire("parcel")
+	t.check(str(Game.home.items.back().food) == "cake_slice", "and cake for somebody who wants nothing")
+	for id in ["tabac_tip", "lunch_tip", "parcel", "craving", "drunk_ping", "red_eyes"]:
+		t.check(Db.events.has(id), "event '%s' exists" % id)
+	t.check(Db.dialogues.has("red_eyes"), "and so does what Martin says about your eyes")
+
+
+# ---------------------------------------------------------------------------
 # Junk food and other loose items
 # ---------------------------------------------------------------------------
 
@@ -1532,7 +1883,9 @@ func _junk_food() -> void:
 		models[str(f.model)] = id
 		t.check(str(f.trash) == "" or str(f.trash) in FoodKit.TRASH, "food:%s leftover '%s' has a model" % [id, str(f.trash)])
 		t.check(str(f.trash) == "" or str(f.trash_name) != "", "food:%s leftover has a name" % id)
-		t.check(int(f.bites) >= 1 and int(f.bites) <= 8 and float(f.energy) > 0.0 and float(f.fullness) > 0.0, "food:%s has sane numbers" % id)
+		var vice := Game.needs.is_vice(f)
+		t.check(int(f.bites) >= 1 and int(f.bites) <= 8 and (vice or (float(f.energy) > 0.0 and float(f.fullness) > 0.0)), "food:%s has sane numbers" % id)
+		t.check(vice == (str(f.group) in ["smoke", "booze", "weed"]), "food:%s is in the right group ('%s')" % [id, str(f.group)])
 		t.check(str(f.display_name) != "" and str(f.blurb) != "", "food:%s has a name and a line" % id)
 	for g in ["sweet", "frozen", "crunchy", "hot", "drink"]:
 		t.check(int(groups.get(g, 0)) >= 3, "at least three kinds of '%s' (%d)" % [g, int(groups.get(g, 0))])

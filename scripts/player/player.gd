@@ -36,6 +36,7 @@ var bob := true
 var sensitivity := 0.0023
 var pitch := 0.0
 var carried_size := Vector3.ZERO   ## size of what is in the hand (pulls it in near walls)
+var tall := 1.0                    ## how tall this body is: it moves your eyes (see dress)
 var _eye := EYE
 var _eye_want := EYE
 var _seat_yaw := 0.0
@@ -70,6 +71,11 @@ func dress(look: Dictionary, outfit: String) -> void:
 		_arm.queue_free()
 	var skin: Color = Character.SKINS[int(look.get("skin", 1)) % Character.SKINS.size()]
 	var sleeve: Color = Character.SHIRTS[int(look.get("shirt", 0)) % Character.SHIRTS.size()]
+	# A tall person looks down on the fridge; a big one has a forearm to match.
+	tall = Character.height_of(look)
+	var thick := lerpf(0.86, 1.34, clampf((Character.build_of(look) - 0.4) / 1.6, 0.0, 1.0))
+	if not seated:
+		_eye_want = EYE * tall
 	if outfit == "shirt":
 		sleeve = Color("f4f6fb")
 	elif outfit == "pajamas":
@@ -83,9 +89,9 @@ func dress(look: Dictionary, outfit: String) -> void:
 	var wrist := Vector3(0.03, -0.075, 0.09)
 	var along := Vector3(0.22, -0.5, 0.62).normalized()
 	var turn := Basis(Quaternion(Vector3.UP, along))
-	var fore := Kit.capsule(_arm, 0.044, 0.62, wrist + along * 0.3, sleeve, 10)
+	var fore := Kit.capsule(_arm, 0.044 * thick, 0.62, wrist + along * 0.3, sleeve, 10)
 	fore.basis = turn
-	var cuff := Kit.cyl(_arm, 0.052, 0.05, wrist + along * 0.03, sleeve.lightened(0.28), 12)
+	var cuff := Kit.cyl(_arm, 0.052 * thick, 0.05, wrist + along * 0.03, sleeve.lightened(0.28), 12)
 	cuff.basis = turn
 	for mi in Kit.meshes_in(_arm):
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -181,7 +187,7 @@ func sit(xf: Transform3D, lie: bool, _anim: String = "") -> void:
 	global_position = xf.origin
 	rotation = Vector3(0, _seat_yaw, 0)
 	head.rotation.y = 0.0
-	_eye_want = LIE_EYE if lie else SIT_EYE
+	_eye_want = LIE_EYE if lie else SIT_EYE * lerpf(1.0, tall, 0.6)
 	pitch = deg_to_rad(38.0) if lie else deg_to_rad(-6.0)
 	head.rotation.x = pitch
 	_face_target = Vector3.INF
@@ -206,7 +212,7 @@ func stand_up(at: Vector3 = Vector3.INF) -> void:
 		global_position = Vector3(at.x, 0, at.z)
 	else:
 		global_position.y = 0.0
-	_eye_want = EYE
+	_eye_want = EYE * tall
 	_shape.disabled = false
 
 
@@ -271,6 +277,7 @@ func _physics_process(delta: float) -> void:
 		if Game.stats.get_value("energy") < 12.0:
 			mult *= 0.62
 			sprinting = false
+		mult *= Game.factor("speed")              # short legs, long legs, or one drink too many
 	var want := dir * (SPRINT if sprinting else SPEED) * mult
 	velocity.x = move_toward(velocity.x, want.x, ACCEL * delta)
 	velocity.z = move_toward(velocity.z, want.z, ACCEL * delta)
@@ -303,7 +310,7 @@ func _physics_process(delta: float) -> void:
 		_walked += moved * (1.6 if sprinting else 1.0)
 		Game.tutor.walked(moved)
 		if _walked >= 1.0 and Game.active and not Game.paused and not bool(Game.time.hold):
-			Game.stats.add("energy", -Cfg.MOVE_EN_PER_M * _walked, "")
+			Game.stats.add("energy", -Cfg.MOVE_EN_PER_M * _walked * Game.factor("walk_cost"), "")
 			_walked = 0.0
 	elif _face_target != Vector3.INF:
 		var d := _face_target - eye_position()
@@ -323,8 +330,13 @@ func _update_head(delta: float) -> void:
 	if _shake > 0.0:
 		_shake = maxf(0.0, _shake - delta * 2.5)
 		jitter = Vector3(sin(_t * 47.0), cos(_t * 41.0), 0) * 0.004 * _shake
+	# Drunk or high, the room moves on its own.
+	var sway := (Game.needs.wobble() if Game.active and bob else 0.0)
+	var roll := sin(_t * 0.9) * 0.05 * sway
+	if sway > 0.0:
+		jitter += Vector3(sin(_t * 0.7) * 0.03, sin(_t * 1.1) * 0.012, 0) * sway
 	head.position = Vector3(x, y, 0) + jitter
-	camera.rotation.z = lerpf(camera.rotation.z, -0.35 if lying else 0.0, minf(1.0, delta * 5.0))
+	camera.rotation.z = lerpf(camera.rotation.z, (-0.35 if lying else 0.0) + roll, minf(1.0, delta * 5.0))
 	# The hand: lags a little behind the view, dips with each step, comes up to bite.
 	_sway = _sway.lerp(Vector2.ZERO, minf(1.0, delta * 9.0))
 	_bite = maxf(0.0, _bite - delta * 3.4)

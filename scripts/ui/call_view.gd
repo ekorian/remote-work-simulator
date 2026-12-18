@@ -115,7 +115,7 @@ func start() -> void:
 		_title.text = "Call with %s" % Game.npcs.display_name(str(m.who))
 	(_live.get_child(0) as Label).text = "CALL" if casual else "LIVE"
 	_hang.text = "Hang up" if Game.npcs.kind(str(m.who)) == "stranger" else ("Hang up (rude)" if casual else "Hang up (suspicious)")
-	_limit = THINK * float(Game.diff().window)
+	_limit = THINK * float(Game.diff().window) * Game.factor("window")
 	Bus.sfx.emit("join")
 	_show_beat()
 
@@ -257,6 +257,10 @@ func _after(res: Dictionary, said: String) -> void:
 	_talk_left = 0.0
 	_meter.active = false
 	Sfx.stop_voice()
+	# You answer in your own voice, if your character has one.
+	var mine := str(Game.character().get("voice", ""))
+	if mine != "" and said != "...":
+		Sfx.voice(mine, -4.0)
 	var ok := bool(res.get("ok", false))
 	var say: String = Game.comms.fmt(str(res.get("say", "")))
 	_reply.visible = true

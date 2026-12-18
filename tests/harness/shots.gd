@@ -237,6 +237,179 @@ func _scene_menu() -> void:
 	await wait(0.3)
 
 
+func _scene_docs() -> void:
+	## The four pictures the README shows for characters, guidance and habits.
+	main.show_setup()
+	await wait(0.6)
+	main.new_game._pick_who("offermane")
+	await wait(0.6)
+	await snap("cast")
+	var w: World = main.world
+	await _start_as("manager", true, 7)
+	main.story.visible = false
+	main.story.done.emit()
+	await wait(0.6)
+	main.open_desktop("")
+	_skip(16)
+	await wait(0.9)
+	await snap("today")
+	main.desktop.close()
+	Game.tutor.skip()
+	Game.time.timers.clear()
+	Game.comms.meetings.clear()
+	Game.comms.prompts.clear()
+	Game.time.manual = true
+	Game.time.minute = 735.0
+	Game.presence.update()
+	for person in w.people:
+		if (person as TownPerson).id.begins_with("walker"):
+			(person as TownPerson).global_position.x = 18.0      # nobody strolling through the picture
+	_stand(Vector3(-7.9, 0, 9.9), Vector3(-10.5, 1.5, 6.6))
+	await wait(1.6)
+	await snap("tabac")
+	Game.needs.levels.smoke = 9.0
+	Game.needs._note()
+	Game.home.draw(str(Game.home.pockets[0]))
+	_stand(Vector3(-1.6, 0, 1.4), Vector3(-5.0, 1.0, 3.4))
+	await wait(4.0)
+	await snap("habit")
+	Game.time.manual = false
+
+
+func _scene_evening() -> void:
+	## One evening with the bot at the controls: does it get to bed?
+	var w: World = main.world
+	await _start("survivor", false)
+	Game.time.manual = true
+	Game.time.minute = 1015.0
+	Game.time.advance(8)
+	Game.time.manual = false
+	await wait(0.5)
+	Engine.time_scale = 10.0
+	var t0 := Time.get_ticks_msec()
+	var frames := 0
+	while Time.get_ticks_msec() - t0 < 70000 and int(Game.time.day) == 0 and Game.active:
+		frames += 1
+		await get_tree().process_frame
+		_auto_step(w)
+		if frames % 600 == 0:
+			print("EVENING t=%s phase=%s pos=%s walking=%s busy=%s menu=%s shop=%s report=%s desktop=%s shopped=%s focus=%s" % [
+				Cfg.fmt_time(fposmod(float(Game.time.minute), 1440.0)), str(Game.time.phase), str(w.player.global_position.snapped(Vector3(0.1, 0.1, 0.1))),
+				str(w.player.walking_to_target()), str(Game.activities.id()), str(main.hud.menu_open()), str(main.shop.visible), str(main.report.visible),
+				str(main.desktop.visible), str(Game.flag("auto_shopped_0")), w.focused_id()])
+	Engine.time_scale = 1.0
+	print("EVENING RESULT: day=%d minute=%s frames=%d" % [int(Game.time.day), Cfg.fmt_time(fposmod(float(Game.time.minute), 1440.0)), frames])
+
+
+func _scene_cast() -> void:
+	## Everybody you can play as, on the screen where you choose.
+	main.show_setup()
+	await wait(0.6)
+	for id in Db.character_order() + [NewGameScreen.CUSTOM]:
+		main.new_game._pick_who(str(id))
+		await wait(0.5)
+		await snap("cast_%s" % str(id))
+	# And close up, with the panels out of the way.
+	main.new_game.visible = false
+	for id in Db.character_order():
+		main.world.player.body.set_look(Db.characters[id].look, "casual")
+		main.world.stage.fov = 24.0
+		await wait(0.4)
+		await snap("face_%s" % str(id))
+	main.show_menu()
+	await wait(0.3)
+
+
+func _start_as(who: String, tutorial: bool = false, seed_v: int = 42) -> void:
+	var look: Dictionary = (Db.characters[who].look as Dictionary).duplicate(true)
+	look["character"] = who
+	main.start_run("survivor", look, tutorial)
+	Game.rng.seed = seed_v
+	await wait(0.7)
+
+
+func _scene_guide() -> void:
+	## The opening cards, the checklist with its marker, and the Today screen.
+	var w: World = main.world
+	await _start_as("manager", true)
+	await wait(1.6)
+	await snap("guide_story_1")
+	main.story._advance()
+	await wait(1.4)
+	await snap("guide_story_2")
+	main.story._advance()
+	await wait(1.6)
+	await snap("guide_story_3")
+	main.story._advance()
+	await wait(1.0)
+	_stand(Vector3(3.0, 0, -3.6), Vector3(0.6, 1.2, -2.6))
+	await wait(0.8)
+	await snap("guide_marker_bedroom")
+	_stand(Vector3(-1.6, 0, -2.4), Vector3(-4.2, 0.95, -5.0))
+	await wait(0.8)
+	await snap("guide_marker_office")
+	main.open_desktop("")
+	_skip(8)
+	await wait(0.9)
+	await snap("guide_today")
+	for c in main.desktop.find_children("*", "VBoxContainer", true, false):
+		if c is ChoiceList:
+			(c as ChoiceList)._pick((c as ChoiceList)._choices.size() - 1)
+			break
+	await wait(0.4)
+	await snap("guide_today_excuses")
+	main.desktop._dirty = true
+	_skip(70)
+	await wait(0.6)
+	await snap("guide_today_later")
+	main.desktop.close()
+	Game.tutor.skip()
+	Game.needs.levels.smoke = 30.0
+	_stand(Vector3(-1.6, 0, 1.4), Vector3(-5.0, 1.0, 3.4))
+	await wait(1.2)
+	await snap("guide_coach_craving")
+
+
+func _scene_vices() -> void:
+	## The tabac, what it sells, and what it does to you.
+	var w: World = main.world
+	await _start_as("cockpit")
+	Game.time.timers.clear()
+	Game.comms.meetings.clear()
+	Game.comms.prompts.clear()
+	Game.time.manual = true
+	Game.time.minute = 730.0
+	Game.economy.money = 90
+	await wait(1.5)
+	_stand(Vector3(-7.0, 0, 9.6), Vector3(-10.4, 1.3, 6.6))
+	await wait(0.8)
+	await snap("vice_tabac")
+	var slot: Dictionary = w.apartment.parts["slots_tabac"][1]
+	_stand(slot.stand, (slot.pos as Vector3) + Vector3(0, 0.1, 0))
+	await wait(0.8)
+	await snap("vice_tabac_counter")
+	w.press_use()
+	await wait(0.7)
+	await snap("vice_bought")
+	w.use_held()
+	await wait(0.45)
+	await snap("vice_smoking")
+	for id in ["wine_bottle", "whisky_flask", "beer_can", "brownie", "cig_pack"]:
+		var it := Game.home.add_item(id, "hand")
+		Game.home.hold(str(it.id))
+		_stand(Vector3(-1.6, 0, 1.4), Vector3(-5.0, 1.0, 3.4))
+		await wait(0.6)
+		await snap("vice_hold_" + id)
+	for i in 6:
+		w.use_held()
+	Game.needs.drunk = 3.2
+	Game.needs.levels.smoke = 8.0
+	Game.needs._note()
+	await wait(1.0)
+	await snap("vice_states")
+	Game.time.manual = false
+
+
 func _scene_play() -> void:
 	var w: World = main.world
 	await _start("survivor", true)
@@ -608,6 +781,8 @@ func _scene_night() -> void:
 # ---------------------------------------------------------------------------
 
 var _auto_diff := "survivor"
+var _auto_who := "cockpit"
+var _auto_out := 0
 var _auto_next := 0.0
 var _auto_walk := 0.0
 var _auto_shots := {}
@@ -659,8 +834,16 @@ func _scene_autoplay() -> void:
 			_auto_diff = a.trim_prefix("--diff=")
 		elif a.begins_with("--max="):
 			max_ms = int(a.trim_prefix("--max=")) * 1000
+		elif a.begins_with("--as="):
+			_auto_who = a.trim_prefix("--as=")
 	var w: World = main.world
-	main.start_run(_auto_diff, LOOK, true)
+	# The bot plays one of the authored characters (--as=cockpit), through the
+	# opening cards and the guided first day like anybody else.
+	var who: Dictionary = LOOK.duplicate(true)             # --as=custom: nobody in particular
+	if Db.characters.has(_auto_who):
+		who = (Db.characters[_auto_who].look as Dictionary).duplicate(true)
+		who["character"] = _auto_who
+	main.start_run(_auto_diff, who, true)
 	await wait(0.5)
 	# Where the suspicion came from, for the summary.
 	var why := {}
@@ -668,6 +851,11 @@ func _scene_autoplay() -> void:
 		if stat == "susp" and delta > 0.0:
 			var key := reason.get_slice(":", 0) if reason != "" else "(passive)"
 			why[key] = float(why.get(key, 0.0)) + delta
+	)
+	Bus.toast.connect(func(text: String, _kind: String):
+		if text.begins_with("You passed out"):
+			_auto_out += 1
+			print("AUTOPLAY passed out: day=%d pos=%s walking=%s busy=%s menu=%s shop=%s desktop=%s phone=%s shopped=%s outside=%s" % [int(Game.time.day), str(w.player.global_position.snapped(Vector3(0.1, 0.1, 0.1))), str(w.player.walking_to_target()), Game.activities.id(), str(main.hud.menu_open()), str(main.shop.visible), str(main.desktop.visible), str(main.phone.visible), str(Game.flag("auto_shopped_%d" % int(Game.time.day))), str(Game.home.outside)])
 	)
 	Engine.time_scale = 10.0
 	var frames := 0
@@ -692,6 +880,7 @@ func _scene_autoplay() -> void:
 	await wait(1.0)
 	await snap("auto_final")
 	var res: Dictionary = Game.result
+	print("AUTOPLAY as %s: smoked=%d drank=%d toked=%d  nights passed out=%d" % [_auto_who, int(Game.week.get("smoked", 0)), int(Game.week.get("drunk", 0)), int(Game.week.get("toked", 0)), _auto_out])
 	if res.is_empty() and Game.active:
 		print("AUTOPLAY STALLED: t=%s phase=%s hold=%s paused=%s busy=%s act=%s pos=%s seated=%s walking=%s desktop=%s shop=%s ring=%s call=%s report=%s pause=%s menu=%s phone=%s prompts=%d energy=%.0f fps=%d" % [
 			Cfg.fmt_time(float(Game.time.minute)), str(Game.time.phase), str(Game.time.hold), str(Game.paused), str(Game.activities.busy()), str(Game.activities.current.get("id", "")),
@@ -719,6 +908,9 @@ func _auto_step(w: World) -> void:
 	if now < _auto_next:
 		return
 	_auto_next = now + 0.06
+	if main.story.visible:
+		main.story._advance()
+		return
 	if main.report.visible:
 		main.report.visible = false
 		main.report.done.emit()
@@ -748,6 +940,14 @@ func _auto_step(w: World) -> void:
 		return
 	if main.ring.visible:
 		main.ring.close()
+	# A habit that has run out comes before the inbox, as it would for anybody.
+	var craving := Game.needs.lowest()
+	if craving != "" and Game.needs.out(craving) and not Game.activities.busy() and not w.player.walking_to_target():
+		if main.desktop.visible:
+			main.desktop.close()
+			return
+		if not main.hud.menu_open() and not main.shop.visible and _auto_habit(w):
+			return
 	var pending := Game.comms.pending()
 	if not pending.is_empty():
 		var p: Dictionary = pending[0]
@@ -773,7 +973,7 @@ func _auto_step(w: World) -> void:
 	if main.desktop.visible:
 		var r := randf()
 		if r < 0.25:
-			main.desktop.open_app(["teams", "tasks", "cal", "mail", "shadow"][randi() % 5])
+			main.desktop.open_app(["today", "teams", "tasks", "cal", "mail", "shadow"][randi() % 6])
 		elif r < 0.45:
 			for task in Game.work.open_tasks():
 				if str(task.by) == "" and not Game.work.task_looks_done(task) and Game.stats.get_value("energy") > 40.0:
@@ -807,7 +1007,10 @@ func _auto_step(w: World) -> void:
 		var opts := Game.home.options(t.thing_id)
 		var ok: Array = []
 		for o in opts:
-			if bool(o.ok) and not Game.work.is_work(str(o.act)) and not str(o.id) in ["off", "sleep", "dock"]:
+			# Anything but work, the off switch, and a bottle of wine at ten in the morning.
+			var what := str(o.id).trim_prefix("buy_")
+			var vice: bool = str(o.id) == "beer" or (Db.foods.has(what) and Game.needs.is_vice(Db.foods[what]))
+			if bool(o.ok) and not Game.work.is_work(str(o.act)) and not str(o.id) in ["off", "sleep", "dock"] and not vice:
 				ok.append(str(o.id))
 		if ok.is_empty():
 			main.hud.close_menu()
@@ -819,10 +1022,14 @@ func _auto_step(w: World) -> void:
 	if now < _auto_walk:
 		return
 	_auto_walk = now + 0.4
+	if _auto_habit(w):
+		return
 	# Hands: grab whatever is lying about, eat it, throw what is left.
 	if w.held != null:
 		var hr := randf()
-		if hr < 0.5:
+		if Game.needs.is_vice(Game.home.food(Game.home.item(w.held.item_id))) and hr < 0.62:
+			w.stow_held()                 # cigarettes and drink are for when the bar says so
+		elif hr < 0.5:
 			w.use_held()
 		elif hr < 0.62:
 			w.throw_held()
@@ -852,6 +1059,34 @@ func _auto_step(w: World) -> void:
 		var id: String = ids[randi() % ids.size()]
 		if id != "router" and id != "bed":
 			w.interact(w.apartment.things[id])
+
+
+func _auto_habit(w: World) -> bool:
+	## A habit running low: what is in a pocket for it, then the fridge, then the tabac.
+	## True if the bot did something about it.
+	var need := Game.needs.lowest()
+	if need == "":
+		return false
+	for it in Game.home.carried():
+		if need in Game.needs.feeds(Game.home.food(it)) and not bool(it.get("trash", false)):
+			if Game.home.held != str(it.id):
+				Game.home.draw(str(it.id))
+			else:
+				w.use_held()
+			return true
+	if w.held != null and bool(Game.home.item(w.held.item_id).get("trash", false)):
+		w.throw_held()
+		return true
+	if need == "drink" and int(Game.home.things.get("beers", 0)) > 0 and Game.home.held == "":
+		return Game.home.use("fridge", "beer")
+	var fix: String = {"smoke": "cig_pack", "drink": "beer_can", "weed": "joint"}[need]
+	if not Game.home.shop_open("tabac") or not Game.economy.can_afford(Game.home.price_of(fix)):
+		return false
+	var till: Interactable = w.apartment.things["tabac"]
+	if w.player.global_position.distance_to(till.use_point()) < 1.6:
+		return not Game.home.buy("tabac", fix).is_empty()
+	w.interact(till)
+	return true
 
 
 func _auto_goto_desk(w: World) -> void:
@@ -885,6 +1120,8 @@ func _auto_evening(w: World) -> void:
 		return
 	if Game.activities.busy() or w.player.walking_to_target():
 		return
+	if _auto_habit(w):
+		return                    # the evening is long, and the tabac is open late
 	if not Game.flag("auto_shopped_%d" % int(Game.time.day)):
 		w.interact(w.apartment.things["gaming_pc"])
 	elif Game.stats.get_value("health") < 85.0 and float(Game.time.minute) < 1300.0:

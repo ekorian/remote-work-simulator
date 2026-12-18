@@ -19,6 +19,8 @@ In Remote Work Simulator, productivity is the enemy.
 | ![Choosing an excuse](docs/screenshots/excuses.png) | ![The Alibi Ledger and gadgets](docs/screenshots/ledger.png) |
 | ![A meeting](docs/screenshots/meeting.png) | ![The gadget shop](docs/screenshots/shop.png) |
 | ![A colleague's page: friendship and favours](docs/screenshots/colleague.png) | ![A call from sub-basement 3](docs/screenshots/call.png) |
+| ![Choosing who you are](docs/screenshots/cast.png) | ![Today: what is waiting, with the answers under it](docs/screenshots/today.png) |
+| ![The Tabac next door](docs/screenshots/tabac.png) | ![A habit running low](docs/screenshots/habit.png) |
 
 This repository is the playable vertical slice: one apartment, one week, four
 difficulties, 20 to 40 minutes per run.
@@ -52,7 +54,7 @@ To open the project in the editor:
 | Mouse | Look around |
 | W A S D / arrows | Walk (Shift to hurry) |
 | E or left click | Use what the crosshair is on / pick it up / stop the current activity |
-| Left click | Eat, drink or squeeze what you are holding |
+| Left click | Eat, drink, smoke or squeeze what you are holding |
 | Right click | Put it down where you are looking |
 | Q | Throw it |
 | R | Pocket what you are holding, or take the next thing out |
@@ -64,6 +66,31 @@ To open the project in the editor:
 
 Mouse sensitivity, field of view, head bob and the pixel size (1 is a sharp
 picture, 4 is the chunkiest) are in Settings.
+
+**Who you are.** Five people to play as, or one you put together yourself:
+
+| | Looks like | Good at | Bad at | Habit |
+| --- | --- | --- | --- | --- |
+| Offermane (default) | Tall, very fat, bearded, a tooth missing | Eating: a bigger stomach, and food does more | Walking: slow, and it costs him | Drink |
+| The Manager | Slim, thin beard, thin black hair, a cigarette | Lying: +8% on everything; looks busy standing still | Walking costs more | Smoke |
+| Nass Boulette | Small, slim, bald | Fast; better in writing; easy to overlook | That voice: worse on every call; small stomach | None |
+| Cockpit | Tall, hair to his jaw, red eyes, a cigarette | Relaxing; nothing at the desk gets to him | Looks as busy as he is; slow to answer | Smoke, Weed |
+| Moritz | Small, bald, glasses | Efficient: lies cost less Energy; more time to answer | Cannot relax | Drink |
+
+A **habit** is a bar under your stats that falls all day. Let it run low and
+lies land worse, you cannot relax properly and Energy leaks; let it run out
+and it costs Health. What
+fixes it starts in your pocket, there is beer in the fridge, and the Tabac next
+door sells cigarettes, beer, wine, whisky, joints and brownies. Anybody can
+have one. A non-drinker is tipsy after a can (lies come easier) and drunk
+after a flask (they do not).
+
+**Not sure what to do?** A new game opens with who you are and what the job
+is. The first day is a checklist, a yellow point hangs over wherever the next
+step is, and after that the **What now** line under your stats always says the
+most useful thing to do. The work computer opens on **Today**: everybody who
+is waiting for you with the answers under them, your tickets with one button
+each, and two ways to look busy.
 
 The workday runs 09:00 to 17:00. Four resources decide whether you make it:
 
@@ -80,7 +107,7 @@ fake it, delegate it, excuse it, automate it, or bury it in paperwork.
 
 **Every lie is remembered.** Tell Martin your internet is down, then join a
 meeting on camera, and he will ask about it. The Alibi Ledger (ShadowIT, on the
-work computer) lists every story you have told and what would expose it.
+work computer, under Gadgets) lists every story you have told and what would expose it.
 
 **Colleagues** call and message you. Leave one hanging and they may tell
 Martin; pick up, cover for them and listen, and they become friends who take
@@ -90,8 +117,8 @@ so do the unknown numbers: a robocall about your chair's warranty, somebody's
 grandmother, a fax machine.
 
 **The town** is outside your front door: a street with a corner shop, a
-take-away and a junk shop, a coffee cart, a vending machine and a park with a
-basketball hoop. Goods sit on the shelves with price tags; look at one and buy
+take-away and a junk shop, a Tabac next door, a coffee cart, a vending machine
+and a park with a basketball hoop. Goods sit on the shelves with price tags; look at one and buy
 it. Neighbours walk about and will talk. So do some of your colleagues, who are
 not at their desks either: Dave holds his "vendor syncs" on the park bench.
 During work hours a colleague who sees you may tell Martin, and Martin himself
@@ -151,13 +178,18 @@ What the tests cover:
   and strange call played to the end three ways), junk food (every kind has a
   model of its own, bites, fullness, leftovers, the bin, the fridge, the
   microwave, pizza), the town (pockets, shop stock and hours, buying, what
-  each object does, being seen and by whom, giving things away), the economy,
-  and a save/load round trip.
+  each object does, being seen and by whom, giving things away), characters
+  (each one's look, traits and kit, and that the traits reach the numbers they
+  describe), habits (decay, cravings, withdrawal, every item, drunk and high,
+  the Tabac), guidance (the opening, the checklist, the coach's advice in
+  every situation), the economy, and a save/load round trip.
 - `tests/run_test`: bots (idle, honest worker, skilled slacker, and a slacker
   who ignores every colleague) play whole weeks with invariants checked every
   simulated minute. It fails if a run softlocks, if standing still can win, if
   an honest worker can win Extreme, if skilled avoidance stops being viable,
-  or if ignoring colleagues stops costing more than befriending them.
+  or if ignoring colleagues stops costing more than befriending them. Then
+  every character plays the week looking after their habits, and it fails if
+  one of them cannot win or if neglecting a habit stops costing anything.
 - `tests/world_test`: builds the real apartment and walks the player to every
   object with physics and collisions on; checks that the crosshair finds each
   one, that the flat is closed with open doorways, that every seat puts your
@@ -166,7 +198,8 @@ What the tests cover:
   checks the map is closed, finds and buys goods on the shelves, uses the
   pockets, and talks to people in the street.
 - `tools/shots.sh <scene>` renders scripted screenshots offscreen (needs `xvfb`);
-  `tools/shots.sh autoplay` has a bot play a week through the real UI.
+  `tools/shots.sh autoplay` has a bot play a week through the real UI as one
+  of the characters (`EXTRA="--as=offermane"`; Cockpit by default).
   `tests/harness/food_sheet.tscn` renders every junk-food model on one sheet.
 
 Useful while balancing:

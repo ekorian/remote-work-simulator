@@ -37,8 +37,10 @@ const MODELS := [
 	"chips", "popcorn", "nachos", "cereal", "onion_rings",
 	"pizza_slice", "pizza_box", "burger", "hot_dog", "fries", "nuggets", "taco", "burrito", "toastie", "drumsticks", "corn_dog", "noodles", "pancakes", "waffle",
 	"soda_can", "energy_can", "soda_cup", "milkshake", "choc_milk", "coffee_cup",
+	"cig_pack", "joint", "brownie", "beer_can", "wine_bottle", "whisky_flask",
 ]
-const TRASH := ["trash_wrapper", "trash_can", "trash_cup", "trash_box", "trash_bag", "trash_stick", "trash_pizza_box"]
+const TRASH := ["trash_wrapper", "trash_can", "trash_cup", "trash_box", "trash_bag", "trash_stick", "trash_pizza_box",
+	"trash_pack", "trash_bottle", "trash_flask"]
 const TOYS := ["stress_ball", "rubber_duck", "paper_ball", "basketball", "book", "gnome", "cactus", "trophy", "teddy", "snow_globe",
 	"traffic_cone", "flowers", "newspaper", "scratch_card"]
 
@@ -89,6 +91,15 @@ static func build(model: String, parent: Node3D, tint: Color = Color.WHITE) -> D
 		"soda_cup": _soda_cup(n, tint, out)
 		"milkshake": _milkshake(n, tint, out)
 		"choc_milk": _carton(n, tint, out)
+		"cig_pack": _cig_pack(n, tint, out)
+		"joint": _joint(n, tint, out)
+		"brownie": _brownie(n, tint, out)
+		"beer_can": _beer_can(n, tint, out)
+		"wine_bottle": _bottle(n, tint, out, true)
+		"whisky_flask": _flask(n, tint, out, true)
+		"trash_pack": _empty_pack(n, tint, out)
+		"trash_bottle": _bottle(n, tint, out, false)
+		"trash_flask": _flask(n, tint, out, false)
 		"trash_wrapper": _crumple(n, tint, out, 0.035)
 		"trash_can": _crushed_can(n, tint, out)
 		"trash_cup": _empty_cup(n, tint, out)
@@ -619,6 +630,93 @@ static func _carton(n: Node3D, color: Color, out: Dictionary) -> void:
 	var straw := Kit.cyl(n, 0.004, 0.07, Vector3(0.018, 0.14, 0.01), STRAW, 6)
 	straw.rotation.z = -0.3
 	out.size = Vector3(0.065, 0.17, 0.065)
+
+
+# --- vices -----------------------------------------------------------------------
+
+static func _cig_pack(n: Node3D, color: Color, out: Dictionary) -> void:
+	## A soft pack with the top torn open. One cigarette leaves with each smoke.
+	Kit.box(n, Vector3(0.056, 0.078, 0.022), Vector3(0, 0.039, 0), PAPER)
+	Kit.box(n, Vector3(0.057, 0.034, 0.023), Vector3(0, 0.058, 0), color)
+	Kit.box(n, Vector3(0.03, 0.012, 0.0235), Vector3(0, 0.03, 0), color.darkened(0.25))
+	Kit.box(n, Vector3(0.058, 0.004, 0.024), Vector3(0, 0.079, 0), FOIL)
+	for i in 6:
+		var smoke := Kit.node(n, Vector3(-0.019 + (i % 3) * 0.019, 0.08 + 0.006 * (i % 2), -0.004 + 0.009 * int(i / 3.0)))
+		Kit.cyl(smoke, 0.0042, 0.02, Vector3(0, 0.01, 0), Color("d9a05a"), 6)
+		Kit.cyl(smoke, 0.0042, 0.006, Vector3(0, 0.022, 0), PAPER, 6)
+		out.pieces.append(smoke)
+	out.size = Vector3(0.058, 0.11, 0.026)
+
+
+static func _empty_pack(n: Node3D, color: Color, out: Dictionary) -> void:
+	var b := Kit.box(n, Vector3(0.056, 0.014, 0.08), Vector3(0, 0.008, 0), PAPER)
+	b.rotation.y = 0.5
+	var band := Kit.box(n, Vector3(0.058, 0.015, 0.032), Vector3(0.008, 0.009, 0.016), color)
+	band.rotation.y = 0.5
+	out.size = Vector3(0.08, 0.02, 0.09)
+
+
+static func _joint(n: Node3D, paper: Color, out: Dictionary) -> void:
+	## Held like a pen, ember away from you. It burns down as you go.
+	var b := Kit.node(n, Vector3(0, 0.012, 0))
+	var roll := Kit.cyl(b, 0.0045, 0.085, Vector3.ZERO, paper, 8, 0.0085)
+	roll.rotation.x = -PI / 2.0
+	var tip := Kit.cyl(b, 0.0045, 0.016, Vector3(0, 0, 0.05), Color("c9a36b"), 8)
+	tip.rotation.x = -PI / 2.0
+	var twist := Kit.cone(b, 0.008, 0.014, Vector3(0, 0, -0.049), paper.darkened(0.12), 6)
+	twist.rotation.x = -PI / 2.0
+	Kit.ball(b, 0.0055, Vector3(0, 0, -0.044), Color("ff7a1a"), 6, 1.6)
+	out.body = b
+	out.size = Vector3(0.024, 0.024, 0.12)
+
+
+static func _brownie(n: Node3D, color: Color, out: Dictionary) -> void:
+	var b := Kit.node(n, Vector3(0, 0.018, 0))
+	Kit.box(b, Vector3(0.072, 0.034, 0.072), Vector3.ZERO, color)
+	Kit.box(b, Vector3(0.074, 0.006, 0.074), Vector3(0, 0.018, 0), color.darkened(0.3))
+	for i in 5:
+		Kit.box(b, Vector3(0.012, 0.004, 0.012), Vector3(_jit(i, 50.0) * 0.025, 0.022, _jit(i, 51.0) * 0.025), color.lightened(0.25))
+	# Somebody has iced a small leaf on it, in case there was any doubt.
+	for a in [-0.6, 0.0, 0.6]:
+		var leaf := Kit.box(b, Vector3(0.007, 0.003, 0.03), Vector3(sin(a) * 0.012, 0.023, -0.004 - cos(a) * 0.006), Color("5aa55f"))
+		leaf.rotation.y = -a
+	out.body = b
+	out.size = Vector3(0.076, 0.044, 0.076)
+
+
+static func _beer_can(n: Node3D, color: Color, out: Dictionary) -> void:
+	_can(n, color, out, 0.033, 0.15)
+	Kit.cyl(n, 0.0335, 0.012, Vector3(0, 0.138, 0), Color("2f5a3c"), 14)
+	Kit.cyl(n, 0.0335, 0.012, Vector3(0, 0.014, 0), Color("2f5a3c"), 14)
+	Kit.box(n, Vector3(0.026, 0.026, 0.004), Vector3(0, 0.075, 0.0325), Color("b3243a"))
+
+
+static func _bottle(n: Node3D, glass: Color, out: Dictionary, full: bool) -> void:
+	var b := Kit.node(n, Vector3.ZERO if full else Vector3(0, 0.037, 0))
+	if not full:
+		b.rotation.z = PI / 2.0                  # empty, and on its side
+		b.position.x = 0.15
+	Kit.cyl(b, 0.037, 0.19, Vector3(0, 0.095, 0), glass, 12)
+	Kit.cyl(b, 0.037, 0.05, Vector3(0, 0.215, 0), glass, 12, 0.014)
+	Kit.cyl(b, 0.014, 0.07, Vector3(0, 0.275, 0), glass, 10)
+	if full:
+		Kit.cyl(b, 0.016, 0.028, Vector3(0, 0.297, 0), Color("7a1f2b"), 10)
+	Kit.cyl(b, 0.0378, 0.08, Vector3(0, 0.1, 0), PAPER, 12)
+	Kit.box(b, Vector3(0.03, 0.03, 0.004), Vector3(0, 0.1, 0.0365), Color("7a1f2b"))
+	out.size = Vector3(0.076, 0.315, 0.076) if full else Vector3(0.315, 0.076, 0.076)
+
+
+static func _flask(n: Node3D, leather: Color, out: Dictionary, full: bool) -> void:
+	var b := Kit.node(n, Vector3.ZERO)
+	if not full:
+		b.rotation.x = PI / 2.0                  # empty, face down
+		b.position = Vector3(0, 0.014, -0.06)
+	Kit.box(b, Vector3(0.074, 0.1, 0.024), Vector3(0, 0.05, 0), FOIL)
+	Kit.box(b, Vector3(0.076, 0.052, 0.026), Vector3(0, 0.036, 0), leather)
+	Kit.cyl(b, 0.01, 0.016, Vector3(0.016, 0.108, 0), FOIL.darkened(0.15), 8)
+	if full:
+		Kit.cyl(b, 0.012, 0.012, Vector3(0.016, 0.122, 0), FOIL.darkened(0.35), 8)
+	out.size = Vector3(0.078, 0.13, 0.03) if full else Vector3(0.078, 0.03, 0.13)
 
 
 # --- what is left afterwards ---------------------------------------------------

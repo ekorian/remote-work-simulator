@@ -35,6 +35,7 @@ const THINGS := {
 	"odds": {"name": "Odds & Ends", "room": "Town"},
 	"cart": {"name": "Coffee Cart", "room": "Town"},
 	"vending": {"name": "Vending Machine", "room": "Town"},
+	"tabac": {"name": "Corner Tabac", "room": "Town"},
 	"news_box": {"name": "Newspaper Box", "room": "Town"},
 	"bench": {"name": "Park Bench", "room": "Town"},
 	"hoop": {"name": "Basketball Hoop", "room": "Town"},
@@ -65,6 +66,7 @@ const MORNING_SPOTS := ["desk", "coffee_table", "counter_a", "counter_b", "kitch
 const MORNING_ITEMS := 5
 const FRIDGE_GROUPS := ["drink", "frozen"]
 const FRIDGE_STOCK := 3
+const FRIDGE_BEERS := 2           ## cans in the fridge door every morning
 const HOT_BONUS := 1.4            ## a heated item does this much more per bite
 const FULL := 100.0               ## you cannot eat past this
 const STUFFED_AT := 85.0          ## above this you waddle
@@ -99,11 +101,12 @@ const PROPS := {
 
 ## Where things are sold in town. `sells`: food groups, or item ids outright.
 const SHOPS := {
-	"mart": {"name": "QuickStop", "open": 420, "close": 1410, "groups": ["sweet", "crunchy", "drink", "frozen"], "extra": ["scratch_card", "newspaper"], "shelf": 7, "lines": "clerk_mart"},
+	"mart": {"name": "QuickStop", "open": 420, "close": 1410, "groups": ["sweet", "crunchy", "drink", "frozen"], "extra": ["scratch_card", "newspaper", "beer_can", "cig_pack"], "shelf": 9, "lines": "clerk_mart"},
 	"diner": {"name": "Patty's Take-Away", "open": 630, "close": 1320, "groups": ["hot"], "extra": [], "shelf": 7, "lines": "clerk_diner"},
 	"odds": {"name": "Odds & Ends", "open": 600, "close": 1140, "groups": [], "extra": ["gnome", "cactus", "trophy", "teddy", "snow_globe", "basketball", "book", "flowers", "rubber_duck"], "shelf": 9, "lines": "clerk_odds"},
 	"cart": {"name": "Coffee Cart", "open": 450, "close": 990, "groups": [], "extra": ["coffee_cup", "donut", "pretzel"], "shelf": 3, "lines": "clerk_cart"},
 	"vending": {"name": "Vending Machine", "open": 0, "close": 1440, "groups": [], "extra": ["soda_can", "energy_can", "candy_bar", "chips"], "shelf": 4, "lines": ""},
+	"tabac": {"name": "Corner Tabac", "open": 450, "close": 1410, "groups": [], "extra": ["cig_pack", "joint", "brownie", "beer_can", "wine_bottle", "whisky_flask"], "shelf": 6, "lines": "clerk_tabac"},
 }
 const VENDING_EATS := 12.0        ## % chance the machine keeps your money
 const TOWN_SPOTS := {"garden": "gnome", "roadworks": "traffic_cone", "park": "basketball", "bench": "teddy"}
@@ -157,7 +160,7 @@ func setup_run() -> void:
 		"phone_bat": 85.0, "phone_docked": false,
 		"notes": 0, "ink": 3, "jam": false,
 		"mug": 1, "coffees": 0, "mug_wedges": 0,
-		"snacks": FRIDGE_STOCK, "burritos": 2, "lunch": false,
+		"snacks": FRIDGE_STOCK, "beers": FRIDGE_BEERS, "burritos": 2, "lunch": false,
 		"staged_until": -1, "wiggle_at": -99, "outage_until": -1,
 		"fullness": 0.0, "pizza_at": -1, "pizza_today": false, "tidied": 0, "squeezes": 0, "read": false, "hoops": 0,
 	}
@@ -168,6 +171,10 @@ func setup_run() -> void:
 	decor = 0
 	add_item("stress_ball", "desk_left")
 	add_item("rubber_duck", "desk_right")
+	# What this character never leaves the house without: it starts in a pocket.
+	for what in Game.character().get("kit", []):
+		if Db.foods.has(str(what)) or PROPS.has(str(what)):
+			pockets.append(str(add_item(str(what), "").id))
 	for spot in TOWN_SPOTS:
 		add_item(str(TOWN_SPOTS[spot]), str(spot))
 	_restock()
@@ -182,6 +189,7 @@ func new_day() -> void:
 	th.coffees = 0
 	th.mug_wedges = 0
 	th.snacks = FRIDGE_STOCK
+	th.beers = FRIDGE_BEERS
 	th.burritos = 2
 	th.pizza_today = false
 	th.tidied = 0
@@ -265,6 +273,8 @@ func _timed_hint(key: String) -> String:
 		var total := float(a.per[stat]) * float(a.mins)
 		if total > 0.0:
 			total *= rec
+			if stat == "health" and key != "forge" and Game.active:
+				total *= Game.factor("leisure")
 		if absf(total) >= 1.0:
 			parts.append("%+d %s" % [int(round(total)), "Energy" if stat == "energy" else "Health"])
 	parts.append(Cfg.fmt_dur(a.mins))
@@ -335,6 +345,8 @@ func options(thing: String) -> Array:
 		"fridge":
 			out.append(_timed("snack", "%d left today." % int(th.snacks), int(th.snacks) > 0, "The fridge is empty until tomorrow."))
 			out.append(_opt("take", "Take something for later", "use", "A cold drink or a dessert, in your hand. %d left today." % int(th.snacks), int(th.snacks) > 0 and held == "", "Your hands are full." if held != "" else "The fridge is empty until tomorrow."))
+			var cans := int(th.get("beers", 0))
+			out.append(_opt("beer", "Take a beer", "use", "A cold can from the door. %d left today." % cans, cans > 0 and held == "", "Your hands are full." if held != "" else "No beer left until tomorrow."))
 		"coffee":
 			out.append(_timed("brew", "Refills your desk mug. Too many cause jitters."))
 		"microwave":
@@ -366,7 +378,7 @@ func options(thing: String) -> Array:
 			out.append(_opt("look", "Look at the hoop", "use", "Throw a basketball through it (Q)."))
 		"news_box":
 			out.append(_buy_opt("news_box", "newspaper"))
-		"mart", "diner", "odds", "cart", "vending":
+		"mart", "diner", "odds", "cart", "vending", "tabac":
 			if not shop_open(thing):
 				out.append(_opt("closed", "%s is closed" % str(SHOPS[thing].name), "use", "", false, "Open %s to %s." % [Cfg.fmt_time(float(SHOPS[thing].open)), Cfg.fmt_time(float(SHOPS[thing].close))]))
 			else:
@@ -473,6 +485,11 @@ func use(thing: String, opt_id: String) -> bool:
 			else:
 				th.phone_docked = false
 				Bus.toast.emit("Phone in your pocket.", "info")
+		"beer":
+			th.beers = int(th.get("beers", 0)) - 1
+			var can := add_item("beer_can", "hand")
+			hold(str(can.id))
+			Bus.sfx.emit("pickup")
 		"pizza":
 			Game.economy.add_money(-Game.economy.price(PIZZA_PRICE), "Pizza")
 			th.pizza_today = true
@@ -504,6 +521,8 @@ func _start_timed(key: String) -> void:
 		a["stat"] = "leisure_min"
 	if str(outfit) == "pajamas" and a.per.has("health") and float(a.per.health) > 0.0:
 		a.per.health = float(a.per.health) * 1.2
+	if a.has("stat") and a.per.has("health") and float(a.per.health) > 0.0:
+		a.per.health = float(a.per.health) * Game.factor("leisure")     # some people relax better than others
 	match key:
 		"snack":
 			th.snacks = int(th.snacks) - 1
@@ -576,7 +595,7 @@ func _on_minute() -> void:
 		Game.bump("outside_min")
 		Game.tutor.hint("outside")
 		Game.tutor.tick("town")
-	if float(th.fullness) >= STUFFED_AT:
+	if float(th.fullness) >= STUFFED_AT * Game.factor("stomach"):
 		Game.stats.add_buff("stuffed", 3)
 	if int(th.get("pizza_at", -1)) >= 0 and Game.time.now() >= int(th.pizza_at):
 		th.pizza_at = -1
@@ -621,6 +640,11 @@ func item_model(it: Dictionary) -> String:
 
 func fullness() -> float:
 	return float(things.get("fullness", 0.0))
+
+
+func stomach() -> float:
+	## How much you can eat before you cannot: some stomachs are bigger than others.
+	return FULL * Game.factor("stomach")
 
 
 func add_item(food_id: String, spot: String = "", trash: bool = false) -> Dictionary:
@@ -683,7 +707,7 @@ func fits_pocket(it: Dictionary) -> String:
 	## "" if this would go in a pocket, otherwise why not.
 	if it.is_empty():
 		return "Nothing to put away"
-	if bool(PROPS.get(str(it.food), {}).get("big", false)) or item_model(it) in ["pizza_box", "trash_pizza_box", "drumsticks", "popcorn"]:
+	if bool(PROPS.get(str(it.food), {}).get("big", false)) or item_model(it) in ["pizza_box", "trash_pizza_box", "drumsticks", "popcorn", "wine_bottle", "trash_bottle"]:
 		return "%s does not fit in a pocket" % item_name(it)
 	if pockets.size() >= POCKETS:
 		return "Your pockets are full"
@@ -790,7 +814,7 @@ func _buy_opt(shop: String, what: String) -> Dictionary:
 	var cost := price_of(what)
 	var hint := str(Db.foods[what].blurb) if Db.foods.has(what) else str(PROPS.get(what, {}).get("blurb", ""))
 	if Db.foods.has(what):
-		hint = "+%d Energy. %s" % [int(Db.foods[what].energy), hint]
+		hint = "%s. %s" % [gives(Db.foods[what]), hint]
 	var room: bool = held == "" or fits_pocket(item(held)) == ""
 	var ok: bool = Game.economy.can_afford(cost) and room
 	var why := "You can't afford it." if not Game.economy.can_afford(cost) else "Your hands and pockets are full."
@@ -834,15 +858,36 @@ func bite_view(it: Dictionary) -> Dictionary:
 		return v
 	var n := float(maxi(1, int(def.bites)))
 	var k := HOT_BONUS if bool(it.get("hot", false)) else 1.0
-	v.verb = "Drink" if str(def.group) == "drink" else "Eat"
-	v.energy = float(def.energy) / n * k
-	v.health = float(def.health) / n * (k if float(def.health) > 0.0 else 1.0)
-	if fullness() + float(def.fullness) / n > FULL:
+	var good := Game.factor("food")            # a big appetite, or the munchies
+	v.verb = Game.needs.verb(def)
+	v.energy = float(def.energy) / n * k * (good if float(def.energy) > 0.0 else 1.0)
+	v.health = float(def.health) / n * (k * good if float(def.health) > 0.0 else 1.0)
+	v["smoke"] = float(def.smoke) / n
+	v["booze"] = float(def.booze) / n
+	v["weed"] = float(def.weed) / n
+	if float(def.fullness) > 0.0 and fullness() + float(def.fullness) / n > stomach():
 		v.why = "You are stuffed. Give it a while."
 		Game.tutor.hint("stuffed")
 		return v
 	v.ok = true
 	return v
+
+
+func gives(def: Dictionary) -> String:
+	## What a whole one of these does, in a few words (shop shelves, tills).
+	var parts: Array = []
+	if float(def.energy) >= 1.0:
+		parts.append("+%d Energy" % int(def.energy))
+	if float(def.smoke) > 0.0:
+		if float(def.weed) > 0.0:
+			parts.append("+%d Smoke" % int(round(float(def.smoke))))
+		else:
+			parts.append("+%d Smoke a cigarette" % int(round(float(def.smoke) / float(maxi(1, int(def.bites))))))
+	if float(def.booze) > 0.0:
+		parts.append("+%d Drink" % int(round(minf(100.0, float(def.booze) * Needs.DRINK_PER_UNIT))))
+	if float(def.weed) > 0.0:
+		parts.append("+%d Weed" % int(round(minf(100.0, float(def.weed) * Needs.WEED_PER_MINUTE))))
+	return ", ".join(parts) if not parts.is_empty() else "Does nothing for you"
 
 
 func eat(id: String) -> Dictionary:
@@ -855,13 +900,18 @@ func eat(id: String) -> Dictionary:
 		return {"ok": false, "done": false, "why": str(view.why)}
 	var def := food(it)
 	var label := item_name(it)
-	if not Game.work.perform("eat", {"label": label}):
+	var vice := Game.needs.is_vice(def)
+	if not Game.work.perform("vice" if vice else "eat", {"label": label}):
 		return {"ok": false, "done": false, "why": ""}
+	var share := 1.0 / float(maxi(1, int(def.bites)))
 	it.bites = int(it.bites) - 1
-	things.fullness = fullness() + float(def.fullness) / float(maxi(1, int(def.bites)))
+	things.fullness = fullness() + float(def.fullness) * share
 	Game.stats.add("energy", float(view.energy), label)
 	Game.stats.add("health", float(view.health), label)
-	Game.bump("bites")
+	if vice:
+		_indulge(def, share)
+	else:
+		Game.bump("bites")
 	if not Game.time.running():
 		return {"ok": true, "done": false, "why": ""}
 	Bus.item_bitten.emit(it, int(it.bites))
@@ -878,6 +928,29 @@ func eat(id: String) -> Dictionary:
 			remove_item(id)
 	Bus.items_changed.emit()
 	return {"ok": true, "done": done, "why": ""}
+
+
+func _indulge(def: Dictionary, share: float) -> void:
+	## A cigarette, a drink, a joint: what it does is the Needs system's business.
+	var before := Game.needs.drunk_state()
+	Game.needs.take(def, share)
+	if float(def.weed) > 0.0:
+		things.fullness = maxf(0.0, fullness() - 12.0)           # the munchies
+	for habit in Game.needs.feeds(def):
+		if not Game.needs.has(str(habit)) and not Game.flag("tried_" + str(habit)):
+			Game.set_flag("tried_" + str(habit))
+			Bus.toast.emit({
+				"smoke": "You do not smoke. Your lungs would like that on record.",
+				"drink": "You are not a drinker. This will not take much.",
+				"weed": "You do not usually. The afternoon is about to get longer.",
+			}[str(habit)], "info")
+	var now := Game.needs.drunk_state()
+	if now != before and now != "":
+		Bus.toast.emit({
+			"tipsy": "A pleasant glow. You are tipsy: lies come a little easier.",
+			"drunk": "You are drunk. Do not join anything with a camera.",
+			"plastered": "You are plastered. The floor has opinions.",
+		}[now], "good" if now == "tipsy" else "bad")
 
 
 func bin(id: String) -> bool:
@@ -1012,8 +1085,9 @@ func _restock() -> void:
 			spots.append(s)
 	var pool: Array = []
 	for fid in Db.foods:
-		if fid != "pizza_box":
-			pool.append(fid)
+		if fid != "pizza_box" and not Game.needs.is_vice(Db.foods[fid]):
+			pool.append(fid)           # nobody leaves cigarettes and beer lying about: you buy those
+	pool.sort()
 	# Its own dice, seeded from the run and the day: what is lying about
 	# never changes what else happens in the week.
 	var dice := RandomNumberGenerator.new()

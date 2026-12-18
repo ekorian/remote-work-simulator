@@ -499,6 +499,12 @@ VOICES = {
     "glitch": {"f0": 142, "syl": 0.12, "range": 0.28, "gap": 0.05, "tract": 1.0},
     "muffled": {"f0": 118, "syl": 0.135, "range": 0.34, "gap": 0.08, "tract": 0.97},
     "choppy": {"f0": 96, "syl": 0.15, "range": 0.3, "gap": 0.07, "tract": 0.93, "breath": 0.16},
+    # --- you (new voices go at the end: every voice is seeded by its position) ---
+    "offermane": {"f0": 82, "syl": 0.18, "range": 0.2, "gap": 0.1, "tract": 0.85, "breath": 0.14, "count": (3, 5), "band": (90, 3200)},
+    "manager": {"f0": 126, "syl": 0.12, "range": 0.3, "gap": 0.06, "tract": 0.98, "breath": 0.24, "count": (3, 5)},
+    "nass": {"f0": 188, "syl": 0.095, "range": 0.44, "gap": 0.035, "tract": 1.14, "nasal": 1.7, "fall": -0.12, "count": (3, 5)},
+    "cockpit": {"f0": 102, "syl": 0.23, "range": 0.1, "gap": 0.22, "tract": 0.95, "breath": 0.2, "fall": 0.18, "count": (2, 4)},
+    "moritz": {"f0": 140, "syl": 0.1, "range": 0.14, "gap": 0.05, "tract": 1.02, "cons": 1.7, "count": (3, 5)},
 }
 
 
@@ -591,6 +597,15 @@ def props():
     f = 950 + 700 * np.sin(np.pi * tt / d) ** 0.6 + 40 * np.sin(2 * np.pi * 38 * tt)
     squeak = np.sin(2 * np.pi * np.cumsum(f) / SR) + 0.35 * np.sin(4 * np.pi * np.cumsum(f) / SR)
     save("squeak", squeak * env(len(squeak), 0.01, 0.06), 0.42)
+    # A lighter, a drag, and what comes back out.
+    flick = band(hiss(0.03), 2200, 7000, 2) * decay(int(SR * 0.03), 90)
+    drag = band(hiss(0.34), 500, 2600, 2) * env(int(SR * 0.34), 0.14, 0.1) * 0.5
+    out_breath = lowpass(hiss(0.7), 1500) * env(int(SR * 0.7), 0.1, 0.5, 2.0) * 0.7
+    puff = np.zeros(int(SR * 1.3))
+    puff += at(flick, 0.0, 1.3)
+    puff += at(drag, 0.1, 1.3)
+    puff += at(out_breath, 0.55, 1.3)
+    save("puff", puff, 0.4)
 
 
 if __name__ == "__main__":

@@ -63,6 +63,10 @@ var _stage_from := Vector3.ZERO
 var _stage_at := Vector3.ZERO
 var _sky_mat: ShaderMaterial
 var _outside := 0.0                ## 0 indoors .. 1 in the street, eased, for the haze
+var marker: MeshInstance3D         ## hangs over whatever the checklist (or the coach) points at
+var marker_at := ""                ## id of the object it is on ("" = hidden)
+var _marker_want := ""             ## what the guidance last said to point at
+var _marker_tick := 0.0
 
 
 func _ready() -> void:
@@ -88,6 +92,27 @@ func _ready() -> void:
 	stage.far = 160.0
 	add_child(stage)
 	_build_sky()
+	# A four-sided point, tip down. Drawn over everything, so it shows
+	# through the walls between you and it.
+	var point := CylinderMesh.new()
+	point.top_radius = 0.085
+	point.bottom_radius = 0.0
+	point.height = 0.17
+	point.radial_segments = 4
+	point.rings = 1
+	var point_mat := StandardMaterial3D.new()
+	point_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	point_mat.albedo_color = UI.ACCENT
+	point_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	point_mat.no_depth_test = true
+	point_mat.render_priority = 10
+	point_mat.disable_fog = true
+	marker = MeshInstance3D.new()
+	marker.mesh = point
+	marker.material_override = point_mat
+	marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	marker.visible = false
+	add_child(marker)
 	apply_prefs()
 	Prefs.changed.connect(apply_prefs)
 	get_viewport().size_changed.connect(apply_prefs)
@@ -225,9 +250,9 @@ func set_view(v: String) -> void:
 	else:
 		var p := player.global_position
 		var f := -player.global_transform.basis.z
-		_stage_from = p + f * 3.3 + Vector3(0, 1.25, 0)
-		_stage_at = p + Vector3(0, 0.9, 0)
-		stage.fov = 38.0
+		_stage_from = p + f * 3.3 + Vector3(0, 1.3, 0)
+		_stage_at = p + Vector3(0, 0.98, 0)
+		stage.fov = 40.0
 	stage.global_position = _stage_from
 	stage.look_at(_stage_at, Vector3.UP)
 	stage.make_current()
@@ -548,11 +573,42 @@ func use_held() -> void:
 	if bool(it.trash):
 		Bus.toast.emit("Rubbish. Throw it at a bin (Q), or carry it to the kitchen.", "info")
 		return
-	var drink: bool = str(Game.home.food(it).get("group", "")) == "drink"
+	var def := Game.home.food(it)
+	var how := Game.needs.verb(def)
 	var res := Game.home.eat(held.item_id)
 	if bool(res.ok):
 		player.bite()
-		Bus.sfx.emit("gulp" if drink else "bite")
+		Bus.sfx.emit("puff" if how == "Smoke" else ("gulp" if how == "Drink" else "bite"))
+		if how == "Smoke":
+			_puff(Color("b9d6b0") if float(def.get("weed", 0.0)) > 0.0 else Color("dcdcdc"))
+
+
+func _puff(tint: Color) -> void:
+	## What you breathe out: a few grey shapes that drift off and are gone.
+	var cloud := Kit.node(player.camera, Vector3(0.04, -0.14, -0.5), "Puff")
+	for i in 5:
+		var m := MeshInstance3D.new()
+		var ball := SphereMesh.new()
+		ball.radius = 0.035
+		ball.height = 0.07
+		ball.radial_segments = 6
+		ball.rings = 3
+		m.mesh = ball
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color = Color(tint, 0.55)
+		m.material_override = mat
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.position = Vector3(randf_range(-0.03, 0.03), randf_range(-0.02, 0.02), 0)
+		cloud.add_child(m)
+		var life := randf_range(1.1, 1.8)
+		var to := m.position + Vector3(randf_range(-0.16, 0.16), randf_range(0.1, 0.26), randf_range(-0.5, -0.25))
+		var tw := m.create_tween().set_parallel(true)
+		tw.tween_property(m, "position", to, life).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		tw.tween_property(m, "scale", Vector3.ONE * randf_range(2.2, 3.4), life)
+		tw.tween_property(mat, "albedo_color:a", 0.0, life)
+	get_tree().create_timer(2.0).timeout.connect(cloud.queue_free)
 
 
 func _on_bitten(_it: Dictionary, _left: int) -> void:
@@ -826,6 +882,7 @@ func _process(delta: float) -> void:
 	var live := Game.active and not demo and view == "play"
 	player.controllable = live and interactive and not Game.paused and not Game.activities.busy() and not _at_desktop
 	_update_focus(live)
+	_update_marker(live)
 	_update_sky(delta)
 	_update_props(delta, live)
 	_update_town(delta, live)
@@ -834,7 +891,7 @@ func _process(delta: float) -> void:
 		var drift := Vector3(sin(_t * 0.23) * 0.12, sin(_t * 0.31) * 0.04, cos(_t * 0.19) * 0.1) if view == "menu" else Vector3.ZERO
 		stage.global_position = _stage_from + drift
 		stage.look_at(_stage_at, Vector3.UP)
-	elif live and Game.stats.has_buff("wired") and not _at_desktop and bool(Prefs.get_v("shake")):
+	elif live and (Game.stats.has_buff("wired") or Game.needs.shaking()) and not _at_desktop and bool(Prefs.get_v("shake")):
 		player.nudge(0.5)
 
 
@@ -866,6 +923,40 @@ func _update_focus(live: bool) -> void:
 		focus_changed.emit(focused)
 		if focused != null:
 			focused.set_highlight(true)
+
+
+func marker_point(id: String) -> Vector3:
+	## Where the marker goes for an object id. Vector3.INF if there is no such thing.
+	if id == "front_door":
+		return Vector3(Apartment.DOOR_X, 1.2, Apartment.Z1)
+	var t: Interactable = apartment.things.get(id)
+	return t.focus_point() if t != null else Vector3.INF
+
+
+func _update_marker(live: bool) -> void:
+	## Point at where the checklist, or the coach, says to go. Not while you
+	## are already there, sitting down, or looking at a screen.
+	# Asking what to point at reads half the game: four times a second is plenty.
+	_marker_tick -= get_process_delta_time()
+	if _marker_tick <= 0.0:
+		_marker_tick = 0.25
+		_marker_want = Game.tutor.target() if live else ""
+	var id := _marker_want if live and interactive and not Game.paused else ""
+	var at := marker_point(id) if id != "" else Vector3.INF
+	var show := at != Vector3.INF and not _at_desktop and not Game.activities.busy() and not player.seated
+	if show and focused != null and focused.thing_id == id:
+		show = false
+	marker_at = id if show else ""
+	marker.visible = show
+	if not show:
+		return
+	# The same size on screen from across the flat, and out of the way up close.
+	var away := player.eye_position().distance_to(at)
+	var big := clampf(away * 0.32, 0.8, 9.0)
+	marker.scale = Vector3.ONE * big
+	marker.global_position = at + Vector3(0, 0.3 + 0.12 * big + sin(_t * 4.0) * 0.03 * big, 0)
+	marker.rotation.y = _t * 1.6
+	(marker.material_override as StandardMaterial3D).albedo_color = Color(UI.ACCENT, clampf((away - 0.9) / 0.8, 0.0, 0.95))
 
 
 func _update_town(delta: float, live: bool) -> void:

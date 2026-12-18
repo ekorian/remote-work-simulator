@@ -90,10 +90,10 @@ func passive() -> void:
 	# Productivity illusion fades unless something feeds it.
 	if not p.in_call:
 		var decay: float = Cfg.ILL_DECAY_DESK if p.at_desk else Cfg.ILL_DECAY
-		add("ill", -decay * (0.6 + float(values.ill) / 100.0), "")
+		add("ill", -decay * (0.6 + float(values.ill) / 100.0) * Game.factor("ill_decay"), "")
 	# Staring at SynerOS is work-adjacent, and it slowly eats your soul.
 	if p.at_desk and not Game.activities.busy():
-		add("health", -Cfg.DESK_DRAIN * float(Game.diff().stress), "")
+		add("health", -Cfg.DESK_DRAIN * float(Game.diff().stress) * Game.factor("desk_drain"), "")
 	var ill: float = values.ill
 	if ill < 25.0:
 		add("susp", Cfg.SUSP_LOW_ILL, "Nobody knows what you do here")

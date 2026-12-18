@@ -298,7 +298,7 @@ func _ready() -> void:
 		seen[sig] = model
 	for fid in Db.foods:
 		var built := FoodKit.build(str(Db.foods[fid].model), holder)
-		check(not (built.pieces as Array).is_empty() or built.body != null or str(Db.foods[fid].group) == "drink", "'%s' visibly gets smaller as you eat it" % fid)
+		check(not (built.pieces as Array).is_empty() or built.body != null or str(Db.foods[fid].group) in ["drink", "booze"], "'%s' visibly gets smaller as you eat it" % fid)
 	holder.queue_free()
 	print("== the look")
 	for c in [Color("ff0000"), Color("5ad1c8"), Color("ffd166"), Color("f7f5f0"), Color("2f2c3e"), Color(0.2, 0.6, 1.0, 0.4)]:

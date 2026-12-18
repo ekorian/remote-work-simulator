@@ -171,10 +171,76 @@ func _balance() -> void:
 	t.check(float(cold.told) > float(nice.told) + 1.5, "far more than answering them does (%.1f vs %.1f)" % [float(cold.told), float(nice.told)])
 	t.check(float(cold.friends) < float(nice.friends), "and makes no friends (%.1f vs %.1f)" % [float(cold.friends), float(nice.friends)])
 	t.check(float(cold.gained) > float(nice.gained), "it costs suspicion (%.0f vs %.0f gained)" % [float(cold.gained), float(nice.gained)])
+	_cast()
 
 
-func _run(bot: String, diff: String, seed_v: int) -> Dictionary:
-	Game.new_run(diff, {"name": "Bot"}, false, seed_v)
+func _cast() -> void:
+	## Every authored character plays the week as the slacker, looking after
+	## their habits the way a player would. Then the smoker tries it without.
+	t.section("the cast (%d runs each, Corporate Survivor)" % runs)
+	print("  %-10s %5s %6s %6s %7s %7s  %s" % ["character", "win%", "susp", "hp", "money", "slack", "smoked/drank/toked per run"])
+	var rates := {}
+	var health := {}
+	for who in Db.character_order() + ["manager (unfed)"]:
+		var id := str(who).get_slice(" ", 0)
+		var fed := id == str(who)
+		var wins := 0
+		var sums := {"susp": 0.0, "hp": 0.0, "money": 0.0, "slack": 0.0, "smoked": 0.0, "drunk": 0.0, "toked": 0.0, "worked": 0.0}
+		var kinds := {}
+		for i in runs:
+			var r := _run("slacker", "survivor", 5000 + i * 7919, id, fed)
+			if bool(r.won):
+				wins += 1
+			else:
+				kinds[r.kind] = int(kinds.get(r.kind, 0)) + 1
+			sums.susp += float(r.susp)
+			sums.hp += float(r.health)
+			sums.money += float(r.money)
+			sums.worked += float(r.week.worked_min)
+			for k in ["slack", "smoked", "drunk", "toked"]:
+				sums[k] += float(r.week.get(k + "_min" if k == "slack" else k, 0))
+		var n := float(runs)
+		rates[who] = 100.0 * float(wins) / n
+		health[who] = sums.hp / n
+		print("  %-10s %5.0f %6.0f %6.0f %7.0f %7.0f  %.0f / %.0f / %.0f  %s" % [str(who).left(10), float(rates[who]), sums.susp / n, sums.hp / n, sums.money / n, sums.slack / n, sums.smoked / n, sums.drunk / n, sums.toked / n, str(kinds)])
+		if fed:
+			t.check(float(rates[who]) >= 40.0, "%s can win the week (%.0f%%)" % [str(Db.characters[id].name), float(rates[who])])
+			t.check(sums.worked == 0.0, "%s does it without working" % str(Db.characters[id].name))
+			for habit in Db.characters[id].habits:
+				var key: String = {"smoke": "smoked", "drink": "drunk", "weed": "toked"}[str(habit)]
+				t.check(float(sums[key]) / n >= 3.0, "%s keeps the %s habit fed (%.0f times a run)" % [str(Db.characters[id].name), str(habit), float(sums[key]) / n])
+	t.check(_violations.is_empty(), "invariants hold for every character (%s)" % str(_violations))
+	t.check(float(health["manager (unfed)"]) < float(health["manager"]) - 10.0, "a smoker who never smokes pays for it in health (%.0f vs %.0f)" % [float(health["manager (unfed)"]), float(health["manager"])])
+	t.check(float(rates["manager (unfed)"]) <= float(rates["manager"]), "and wins no more often (%.0f%% vs %.0f%%)" % [float(rates["manager (unfed)"]), float(rates["manager"])])
+
+
+func _feed() -> void:
+	## Keep the habit bars up: what is in a pocket first, then the fridge, then the tabac.
+	var h := Game.home
+	var need := Game.needs.lowest()
+	if need == "" or Game.comms.in_call() or not Game.time.running():
+		return
+	for it in h.carried():
+		if need in Game.needs.feeds(h.food(it)) and not bool(it.get("trash", false)):
+			if h.held == str(it.id) or h.hold(str(it.id)):
+				h.eat(str(it.id))
+			return
+	if h.held != "":
+		h.remove_item(h.held)                    # an empty pack, a crushed can: the bot has a bin handy
+	if need == "drink" and int(h.things.get("beers", 0)) > 0:
+		h.use("fridge", "beer")
+		return
+	var fix: String = {"smoke": "cig_pack", "drink": "beer_can", "weed": "joint"}[need]
+	if h.shop_open("tabac") and Game.economy.can_afford(h.price_of(fix)):
+		h.buy("tabac", fix)
+
+
+func _run(bot: String, diff: String, seed_v: int, who: String = "", feed: bool = true) -> Dictionary:
+	var player := {"name": "Bot"}
+	if who != "":
+		player = (Db.characters[who].look as Dictionary).duplicate(true)
+		player["character"] = who
+	Game.new_run(diff, player, false, seed_v)
 	_last_fake = -99
 	_last_react = -99
 	_last_slack = -99
@@ -189,6 +255,8 @@ func _run(bot: String, diff: String, seed_v: int) -> Dictionary:
 			"slacker", "ghost":
 				_ghost = bot == "ghost"
 				_bot_slacker()
+		if who != "" and feed:
+			_feed()
 		if not Game.time.running():
 			break
 		Game.time.advance(1)

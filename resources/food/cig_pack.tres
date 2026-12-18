@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="FoodDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/food_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cig_pack"
+display_name = "Pack of Cigarettes"
+group = "smoke"
+model = "cig_pack"
+tint = Color(0.78, 0.16, 0.18, 1)
+bites = 6
+energy = 6.0
+health = 0.0
+fullness = 0.0
+smoke = 204.0
+booze = 0.0
+weed = 0.0
+blurb = "Six left. The health warning is in a language you have chosen not to read."
+trash = "trash_pack"
+trash_name = "Empty Pack"
+price = 9

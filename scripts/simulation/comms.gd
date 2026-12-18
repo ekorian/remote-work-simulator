@@ -216,6 +216,8 @@ func _tags(c: Dictionary, context: String) -> Array:
 	var tags: Array = c.get("tags", []).duplicate()
 	if context == "video" and not "video" in tags:
 		tags.append("video")
+	if context == "phone" and not "phone" in tags:
+		tags.append("phone")
 	return tags
 
 
@@ -387,7 +389,7 @@ func _hand_off(who: String) -> void:
 # ---------------------------------------------------------------------------
 
 func add_prompt(def: Dictionary) -> Dictionary:
-	var window := int(round(float(def.get("window", 25)) * float(Game.diff().window) * Cfg.WINDOW_SCALE))
+	var window := int(round(float(def.get("window", 25)) * float(Game.diff().window) * Cfg.WINDOW_SCALE * Game.factor("window")))
 	var due := Game.time.now() + window
 	var kind := str(def.get("kind", "chat"))
 	var from := str(def.get("from", Game.npcs.boss_id()))

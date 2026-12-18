@@ -15,6 +15,7 @@ var new_game: NewGameScreen
 var pause: PauseMenu
 var report: DayReport
 var results: ResultsScreen
+var story: StoryCards
 var fade: ColorRect
 var day_card: VBoxContainer
 
@@ -89,6 +90,7 @@ func _build_ui() -> void:
 	call_view = _screen("res://scenes/events/call_view.tscn")
 	report = _screen("res://scenes/ui/day_report.tscn")
 	results = _screen("res://scenes/ui/results.tscn")
+	story = _screen("res://scenes/ui/story_cards.tscn")
 	menu = _screen("res://scenes/main_menu/main_menu.tscn")
 	new_game = _screen("res://scenes/main_menu/new_game.tscn")
 	pause = _screen("res://scenes/ui/pause_menu.tscn")
@@ -121,6 +123,7 @@ func _connect() -> void:
 	)
 	pause.load_slot.connect(load_run)
 	report.done.connect(_on_report_done)
+	story.done.connect(_on_story_done)
 	results.to_menu.connect(show_menu)
 	results.again.connect(func(): start_run(str(_last_run.diff), _last_run.look, false))
 	desktop.closed.connect(_on_desktop_closed)
@@ -161,7 +164,7 @@ func _connect() -> void:
 
 func _hide_all() -> void:
 	day_card.modulate.a = 0.0
-	for c in [desktop, shop, phone, ring, call_view, report, results, menu, new_game, pause]:
+	for c in [desktop, shop, phone, ring, call_view, report, results, menu, new_game, pause, story]:
 		(c as Control).visible = false
 	hud.close_menu()
 	hud.visible = false
@@ -175,7 +178,7 @@ func show_menu() -> void:
 	world.demo_minute = 650.0
 	world.interactive = false
 	world.place_player(Vector3(-3.4, 0, 2.75), 0.0)
-	world.player.body.set_look(Character.DEFAULT_LOOK, "pajamas")
+	world.player.body.set_look(Db.characters.get(GameManager.DEFAULT_CHARACTER, {}).get("look", Character.DEFAULT_LOOK), "pajamas")
 	world.sit_at("sofa", "lounge")
 	world.set_view("menu")
 	_mouse()
@@ -203,9 +206,16 @@ func start_run(diff: String, look: Dictionary, tutorial: bool) -> void:
 	Game.saves.autosave()
 	_begin_play()
 	if tutorial:
-		Bus.toast.emit("Monday, 08:59. You work from home for SynerCorp. The plan: don't.", "tip")
+		story.open(Game.tutor.story())          # who you are and what the job is, before anything moves
+		_refresh()
 	else:
 		Bus.toast.emit("Monday, 08:59. Survive until Friday 17:00. Don't work. Don't get caught.", "info")
+
+
+func _on_story_done() -> void:
+	_refresh()
+	if state == "play":
+		Bus.toast.emit("Monday, 08:59. The plan: don't. Follow the yellow marker.", "tip")
 
 
 func load_run(slot: String) -> void:
@@ -261,11 +271,11 @@ func show_day_card() -> void:
 
 
 func overlay_blocks_desk() -> bool:
-	return ring.visible or call_view.visible or report.visible or results.visible or pause.visible
+	return ring.visible or call_view.visible or report.visible or results.visible or pause.visible or story.visible
 
 
 func overlay_open() -> bool:
-	return desktop.visible or shop.visible or ring.visible or call_view.visible or report.visible or results.visible or pause.visible or hud.menu_open()
+	return desktop.visible or shop.visible or ring.visible or call_view.visible or report.visible or results.visible or pause.visible or story.visible or hud.menu_open()
 
 
 func _refresh() -> void:
@@ -274,9 +284,9 @@ func _refresh() -> void:
 		return
 	world.interactive = not overlay_open()
 	_mouse()
-	Game.paused = pause.visible or call_view.visible or report.visible or results.visible
+	Game.paused = pause.visible or call_view.visible or report.visible or results.visible or story.visible
 	hud.desk_mode = desktop.visible or shop.visible
-	hud.visible = not results.visible and not report.visible
+	hud.visible = not results.visible and not report.visible and not story.visible
 	if Game.active and Game.time.phase != "over":
 		Game.presence.set_at_desk(desktop.visible or (Game.activities.busy() and str(Game.activities.current.get("id", "")) in ["desk_nap", "work", "grind"] and bool(Game.presence.at_desk)))
 
@@ -376,7 +386,7 @@ func _on_inbox_clicked(pid: String) -> void:
 
 
 func toggle_phone() -> void:
-	if state != "play" or desktop.visible or call_view.visible or report.visible or pause.visible:
+	if state != "play" or desktop.visible or call_view.visible or report.visible or pause.visible or story.visible:
 		return
 	if phone.visible:
 		phone.close()
@@ -458,7 +468,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		if pause.visible:
 			if not pause.back():
 				close_pause()
-		elif results.visible or report.visible or call_view.visible:
+		elif results.visible or report.visible or call_view.visible or story.visible:
 			pass
 		elif ring.visible:
 			ring.close()

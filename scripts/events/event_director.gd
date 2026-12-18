@@ -193,8 +193,17 @@ func check(cond: Dictionary, ctx: Dictionary = {}, planning: bool = false) -> bo
 	for who in cond.get("tier_max", {}):
 		if Game.social.tier(str(who)) > int(cond.tier_max[who]):
 			return false
+	# Who you are: an event for people with a habit (or for people without one).
+	if cond.has("habit") and Game.needs.levels.is_empty() == bool(cond.habit):
+		return false
 	if planning:
 		return true
+	if bool(cond.get("habit_low", false)) and Game.needs.lowest() == "":
+		return false
+	if bool(cond.get("drunk", false)) and not Game.needs.drunk_state() in ["drunk", "plastered"]:
+		return false
+	if bool(cond.get("high", false)) and not Game.needs.is_high():
+		return false
 	var m := Game.time.minute
 	if cond.has("from") and m < float(cond.from):
 		return false
@@ -563,6 +572,24 @@ func _sys_outcomes(args: Dictionary, ctx: Dictionary) -> void:
 	Bus.toast.emit(Game.comms.fmt(str(o.text)), "warn")
 	Game.comms.say(Game.npcs.boss_id(), str(o.say))
 	Game.comms.apply(o.get("fx", {}), "Your clone", ctx)
+
+
+func _sys_parcel(args: Dictionary, _ctx: Dictionary) -> void:
+	## Somebody who knows you has sent something: it is on the doormat.
+	var sent: Array = []
+	for h in Game.needs.levels:
+		sent.append_array(args.get(str(h), []))
+	if sent.is_empty():
+		sent = args.get("plain", [])
+	var names: Array = []
+	for what in sent:
+		if Db.foods.has(str(what)):
+			names.append(str(Game.home.item_name(Game.home.add_item(str(what), "doormat"))).to_lower())
+	if names.is_empty():
+		return
+	Game.time.alert()
+	Bus.sfx.emit("ring")
+	Bus.toast.emit("Knock knock. A parcel on the doormat, by the front door: your mum has sent you %s. She worries." % " and ".join(names), "good")
 
 
 func _sys_flag(args: Dictionary, _ctx: Dictionary) -> void:

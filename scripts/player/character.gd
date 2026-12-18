@@ -4,13 +4,18 @@ extends Node3D
 ## procedurally (no skeleton, no imported clips). Faces -Z.
 
 const SKINS := [Color("ffdcc2"), Color("f3c19c"), Color("d9a074"), Color("b87a4f"), Color("8d5a36"), Color("5e3a22")]
-const HAIR_COLORS := [Color("2b2018"), Color("5a3a22"), Color("a86a32"), Color("e6c15a"), Color("c8472f"), Color("d9d9e0"), Color("ff6fae"), Color("4fb3ff")]
-const HAIR_STYLES := ["Short", "Bun", "Long", "Mohawk", "Bald", "Cap", "Curly"]
+const HAIR_COLORS := [Color("2b2018"), Color("5a3a22"), Color("a86a32"), Color("e6c15a"), Color("c8472f"), Color("d9d9e0"), Color("ff6fae"), Color("4fb3ff"), Color("8a5a30")]
+const HAIR_STYLES := ["Short", "Bun", "Long", "Mohawk", "Bald", "Cap", "Curly", "Thinning", "Jaw length", "Shaved"]
 const SHIRTS := [Color("4fb3ff"), Color("ff8c5a"), Color("5ad17a"), Color("b48cff"), Color("ffd166"), Color("ff5d73"), Color("5ad1c8"), Color("8a86a8")]
 const PANTS := [Color("3a4a78"), Color("2f2f3a"), Color("6b5a44"), Color("4a6b52"), Color("7a3d4f"), Color("c9c4e6")]
 
 const ACCESSORIES := ["None", "Glasses", "Headphones", "Beanie", "Bow tie"]
+const BEARDS := ["None", "Thin", "Full"]
+const BUILDS := {"Slim": 0.45, "Average": 1.0, "Heavy": 1.5, "Very heavy": 2.0}
+const HEIGHTS := {"Short": 0.87, "Average": 1.0, "Tall": 1.12}
 
+## Optional keys beyond these: height (0.8..1.2), build (0.4 slim, 1 average,
+## 2 very heavy), beard (index into BEARDS), tooth_gap, red_eyes, cig, stache, tie.
 const DEFAULT_LOOK := {"name": "Alex", "skin": 1, "hair": 0, "hair_color": 1, "shirt": 0, "pants": 0, "accessory": 0}
 
 var look: Dictionary = DEFAULT_LOOK.duplicate()
@@ -20,6 +25,7 @@ var talking := false
 var walk_phase := 0.0
 var speed_ratio := 0.0        ## 0..1, set by whoever moves the character
 
+var _rig: Node3D              ## everything hangs off this, so a tall person is just a bigger one
 var _body: Node3D
 var _head: Node3D
 var _mouth: MeshInstance3D
@@ -33,6 +39,8 @@ var _t := 0.0
 var _zzz: Label3D
 var _blink := 0.0
 var _eyes: Array = []
+var _lids := 1.0              ## how far the eyes open: red eyes do not open all the way
+var _smoke: Node3D            ## what rises off a cigarette, if there is one
 
 
 func _ready() -> void:
@@ -56,11 +64,20 @@ func set_outfit(o: String) -> void:
 			rebuild()
 
 
+static func height_of(l: Dictionary) -> float:
+	return clampf(float(l.get("height", 1.0)), 0.8, 1.2)
+
+
+static func build_of(l: Dictionary) -> float:
+	return clampf(float(l.get("build", 1.0)), 0.4, 2.0)
+
+
 func rebuild() -> void:
 	for c in get_children():
 		remove_child(c)
 		c.queue_free()
 	_eyes.clear()
+	_smoke = null
 	var skin: Color = SKINS[int(look.skin) % SKINS.size()]
 	var hair_c: Color = HAIR_COLORS[int(look.hair_color) % HAIR_COLORS.size()]
 	var shirt: Color = SHIRTS[int(look.shirt) % SHIRTS.size()]
@@ -77,29 +94,72 @@ func rebuild() -> void:
 			shirt = Color("9fb6e8")
 			sleeve = shirt
 			pants = Color("9fb6e8")
+	# Build: how wide the torso is at the hips and at the shoulders, and how
+	# far a belly sticks out in front of it.
+	var build := build_of(look)
+	var slim := clampf(1.0 - build, 0.0, 1.0)
+	var heavy := clampf(build - 1.0, 0.0, 1.0)
+	var hips := 0.25 - 0.06 * slim + 0.11 * heavy
+	var chest := 0.2 - 0.04 * slim + 0.06 * heavy
+	var belly := 0.17 * heavy                  # how far it comes out past the hips
+	var front := hips + belly - 0.03           # z of things worn on the front
+	var limb := 1.0 - 0.16 * slim + 0.3 * heavy
+	_lids = 0.5 if bool(look.get("red_eyes", false)) else 1.0
 
-	_body = Kit.node(self, Vector3(0, 0.56, 0), "Body")
+	_rig = Kit.node(self, Vector3.ZERO, "Rig")
+	_rig.scale = Vector3.ONE * height_of(look)
+	_body = Kit.node(_rig, Vector3(0, 0.56, 0), "Body")
 	# Torso
-	Kit.cyl(_body, 0.25, 0.5, Vector3(0, 0.25, 0), shirt, 8, 0.2)
+	Kit.cyl(_body, hips, 0.5, Vector3(0, 0.25, 0), shirt, 8, chest)
+	if heavy > 0.15:
+		var gut := Kit.ball(_body, hips, Vector3(0, 0.17, -belly * 0.75), shirt, 10)
+		gut.scale = Vector3(1.0, 0.86, 1.0 + belly * 1.2)
+		Kit.cyl(_body, hips * 1.02, 0.05, Vector3(0, 0.02, 0), pants.darkened(0.12), 8)      # a belt, doing its best
 	if outfit == "casual":
-		Kit.box(_body, Vector3(0.2, 0.1, 0.05), Vector3(0, 0.16, -0.22), shirt.darkened(0.18))   # hoodie pocket
+		Kit.box(_body, Vector3(0.2, 0.1, 0.05), Vector3(0, 0.16, -front - 0.01), shirt.darkened(0.18))   # hoodie pocket
 	if outfit == "pajamas":
 		for i in 3:
-			Kit.ball(_body, 0.025, Vector3(0, 0.12 + 0.13 * i, -0.215 + 0.012 * i), Color("f4f6fb"), 6)
+			Kit.ball(_body, 0.025, Vector3(0, 0.12 + 0.13 * i, -front - 0.005 + (0.03 + belly * 0.5) * i), Color("f4f6fb"), 6)
 	if tie:
-		Kit.box(_body, Vector3(0.07, 0.3, 0.03), Vector3(0, 0.27, -0.2), Color("d6455b"))
-		Kit.box(_body, Vector3(0.1, 0.07, 0.035), Vector3(0, 0.45, -0.19), Color("d6455b"))
+		Kit.box(_body, Vector3(0.07, 0.3, 0.03), Vector3(0, 0.27, -front + 0.01), Color("d6455b"))
+		Kit.box(_body, Vector3(0.1, 0.07, 0.035), Vector3(0, 0.45, -chest + 0.01), Color("d6455b"))
 	# Neck + head
-	Kit.cyl(_body, 0.08, 0.1, Vector3(0, 0.53, 0), skin.darkened(0.08), 8)
+	Kit.cyl(_body, 0.08 + 0.03 * heavy, 0.1, Vector3(0, 0.53, 0), skin.darkened(0.08), 8)
 	_head = Kit.node(_body, Vector3(0, 0.56, 0), "Head")
 	Kit.ball(_head, 0.29, Vector3(0, 0.24, 0), skin, 12)
+	if heavy > 0.5:
+		Kit.ball(_head, 0.2, Vector3(0, 0.07, -0.07), skin.darkened(0.03), 10).scale = Vector3(1.15, 0.6, 1.0)   # a second chin
+	var beard := int(look.get("beard", 0)) % BEARDS.size()
+	var face_z := -0.262 - (0.07 if beard == 2 else 0.0)        # a full beard pushes the mouth out with it
 	for sx in [-1.0, 1.0]:
+		if bool(look.get("red_eyes", false)):
+			Kit.ball(_head, 0.05, Vector3(0.105 * sx, 0.26, -0.25), Color("d9555e"), 8)                # bloodshot
+			Kit.box(_head, Vector3(0.11, 0.034, 0.04), Vector3(0.105 * sx, 0.296, -0.262), skin.darkened(0.1))   # a heavy lid
 		var eye := Kit.ball(_head, 0.038, Vector3(0.105 * sx, 0.26, -0.262), Color("1b182a"), 8)
 		_eyes.append(eye)
 		Kit.ball(_head, 0.06, Vector3(0.29 * sx, 0.22, 0.0), skin.darkened(0.06), 8)   # ears
-	_mouth = Kit.box(_head, Vector3(0.1, 0.022, 0.02), Vector3(0, 0.13, -0.272), Color("7a3d4f"))
+	if beard == 2:
+		var bush := Kit.ball(_head, 0.21, Vector3(0, 0.08, -0.13), hair_c, 10)
+		bush.scale = Vector3(1.22, 1.0, 1.0)
+		for sx in [-1.0, 1.0]:
+			Kit.box(_head, Vector3(0.05, 0.2, 0.16), Vector3(0.262 * sx, 0.17, -0.07), hair_c)          # sideburns into beard
+		Kit.box(_head, Vector3(0.2, 0.05, 0.04), Vector3(0, 0.185, face_z - 0.004), hair_c.darkened(0.12))
+	elif beard == 1:
+		# A line along the jaw, a patch on the chin, and the idea of a moustache.
+		Kit.box(_head, Vector3(0.36, 0.035, 0.03), Vector3(0, 0.075, -0.225), hair_c)
+		for sx in [-1.0, 1.0]:
+			Kit.box(_head, Vector3(0.03, 0.13, 0.12), Vector3(0.262 * sx, 0.13, -0.12), hair_c)
+		Kit.box(_head, Vector3(0.09, 0.05, 0.03), Vector3(0, 0.085, -0.262), hair_c)
+		Kit.box(_head, Vector3(0.15, 0.018, 0.02), Vector3(0, 0.165, -0.276), hair_c)
+	_mouth = Kit.box(_head, Vector3(0.1, 0.022, 0.02), Vector3(0, 0.13, face_z - 0.01), Color("7a3d4f"))
+	if bool(look.get("tooth_gap", false)):
+		# A grin with one tooth not in it.
+		Kit.box(_head, Vector3(0.094, 0.024, 0.016), Vector3(0, 0.146, face_z - 0.016), Color("f6f1e4"))
+		Kit.box(_head, Vector3(0.02, 0.026, 0.018), Vector3(0.014, 0.146, face_z - 0.017), Color("2b1a22"))
 	if bool(look.get("stache", false)):
-		Kit.box(_head, Vector3(0.17, 0.045, 0.03), Vector3(0, 0.17, -0.275), hair_c.darkened(0.1))
+		Kit.box(_head, Vector3(0.17, 0.045, 0.03), Vector3(0, 0.17, face_z - 0.013), hair_c.darkened(0.1))
+	if bool(look.get("cig", false)):
+		_build_cig(Vector3(0.042, 0.128, face_z - 0.014))
 	var acc := int(look.get("accessory", 1 if bool(look.get("glasses", false)) else 0)) % ACCESSORIES.size()
 	if acc == 1:      # glasses
 		for sx in [-1.0, 1.0]:
@@ -113,8 +173,8 @@ func rebuild() -> void:
 			Kit.cyl(_head, 0.1, 0.07, Vector3(0.32 * sx, 0.23, 0.0), Color("ff5d73"), 10).rotation.z = PI / 2.0
 	elif acc == 4:    # bow tie
 		for sx in [-1.0, 1.0]:
-			Kit.box(_body, Vector3(0.09, 0.08, 0.03), Vector3(0.055 * sx, 0.47, -0.2), Color("d6455b"))
-		Kit.box(_body, Vector3(0.035, 0.045, 0.035), Vector3(0, 0.47, -0.205), Color("a8324a"))
+			Kit.box(_body, Vector3(0.09, 0.08, 0.03), Vector3(0.055 * sx, 0.47, -chest), Color("d6455b"))
+		Kit.box(_body, Vector3(0.035, 0.045, 0.035), Vector3(0, 0.47, -chest - 0.005), Color("a8324a"))
 	_build_hair(hair_c)
 	if acc == 3:      # beanie, over whatever hair there is
 		var beanie := Kit.dome(_head, 0.325, Vector3(0, 0.3, 0.01), Color("ff8c5a"), 12)
@@ -122,13 +182,15 @@ func rebuild() -> void:
 		Kit.cyl(_head, 0.33, 0.07, Vector3(0, 0.31, 0.01), Color("e0703f"), 12)
 		Kit.ball(_head, 0.06, Vector3(0, 0.64, 0.01), Color("fff5d6"), 8)
 	# Arms
-	_arm_l = _limb(_body, Vector3(-0.27, 0.42, 0), 0.34, 0.075, sleeve, skin)
-	_arm_r = _limb(_body, Vector3(0.27, 0.42, 0), 0.34, 0.075, sleeve, skin)
+	var shoulder := chest + 0.07 + 0.03 * heavy
+	_arm_l = _limb(_body, Vector3(-shoulder, 0.42, 0), 0.34, 0.075 * limb, sleeve, skin)
+	_arm_r = _limb(_body, Vector3(shoulder, 0.42, 0), 0.34, 0.075 * limb, sleeve, skin)
 	# Legs (thigh + shin so the character can sit)
-	_leg_l = Kit.node(self, Vector3(-0.115, 0.56, 0), "LegL")
-	_leg_r = Kit.node(self, Vector3(0.115, 0.56, 0), "LegR")
-	_shin_l = _leg(_leg_l, pants)
-	_shin_r = _leg(_leg_r, pants)
+	var stance := 0.115 + 0.05 * heavy - 0.015 * slim
+	_leg_l = Kit.node(_rig, Vector3(-stance, 0.56, 0), "LegL")
+	_leg_r = Kit.node(_rig, Vector3(stance, 0.56, 0), "LegR")
+	_shin_l = _leg(_leg_l, pants, limb)
+	_shin_r = _leg(_leg_r, pants, limb)
 
 	_zzz = Label3D.new()
 	_zzz.text = "z Z z"
@@ -143,6 +205,18 @@ func rebuild() -> void:
 	add_child(_zzz)
 
 
+func _build_cig(at: Vector3) -> void:
+	## A cigarette in the corner of the mouth: pointing forwards, down a little, out a little.
+	var cig := Kit.node(_head, at, "Cig")
+	cig.rotation = Vector3(-PI / 2.0 - 0.3, -0.95, 0)
+	Kit.cyl(cig, 0.015, 0.05, Vector3(0, 0.025, 0), Color("d9a05a"), 6)
+	Kit.cyl(cig, 0.015, 0.12, Vector3(0, 0.11, 0), Color("f6f1e4"), 6)
+	Kit.ball(cig, 0.017, Vector3(0, 0.175, 0), Color("ff7a1a"), 6, 2.2)
+	_smoke = Kit.node(cig, Vector3(0, 0.18, 0), "Smoke")
+	for i in 3:
+		Kit.ball(_smoke, 0.016 + 0.006 * i, Vector3.ZERO, Color(0.9, 0.9, 0.9, 0.4), 6)
+
+
 func _limb(parent: Node3D, pos: Vector3, length: float, radius: float, color: Color, hand: Color) -> Node3D:
 	var pivot := Kit.node(parent, pos)
 	Kit.cyl(pivot, radius, length, Vector3(0, -length / 2.0, 0), color, 6)
@@ -150,12 +224,12 @@ func _limb(parent: Node3D, pos: Vector3, length: float, radius: float, color: Co
 	return pivot
 
 
-func _leg(pivot: Node3D, color: Color) -> Node3D:
-	Kit.cyl(pivot, 0.095, 0.28, Vector3(0, -0.14, 0), color, 6)
+func _leg(pivot: Node3D, color: Color, thick: float = 1.0) -> Node3D:
+	Kit.cyl(pivot, 0.095 * thick, 0.28, Vector3(0, -0.14, 0), color, 6)
 	var knee := Kit.node(pivot, Vector3(0, -0.28, 0))
-	Kit.cyl(knee, 0.085, 0.24, Vector3(0, -0.12, 0), color, 6)
+	Kit.cyl(knee, 0.085 * thick, 0.24, Vector3(0, -0.12, 0), color, 6)
 	var shoe := Color("f4f6fb") if outfit != "pajamas" else Color("ff9ecb")
-	Kit.box(knee, Vector3(0.14, 0.08, 0.24), Vector3(0, -0.24, -0.04), shoe)
+	Kit.box(knee, Vector3(0.14 * thick, 0.08, 0.24), Vector3(0, -0.24, -0.04), shoe)
 	return knee
 
 
@@ -186,6 +260,20 @@ func _build_hair(c: Color) -> void:
 		6:  # curly
 			for p in [Vector3(0, 0.5, 0.0), Vector3(-0.17, 0.44, 0.02), Vector3(0.17, 0.44, 0.02), Vector3(0, 0.42, 0.18), Vector3(-0.14, 0.4, -0.12), Vector3(0.14, 0.4, -0.12), Vector3(0, 0.46, -0.12)]:
 				Kit.ball(_head, 0.15, p, c, 8)
+		7:  # thinning: what is left, combed back off a high forehead
+			var d := Kit.dome(_head, 0.298, Vector3(0, 0.3, 0.05), c, 12)
+			d.rotation_degrees.x = 30
+			d.scale = Vector3(1.0, 0.72, 1.0)
+			Kit.box(_head, Vector3(0.58, 0.1, 0.16), Vector3(0, 0.2, 0.2), c)
+		8:  # jaw length
+			var d := Kit.dome(_head, 0.312, top, c, 12)
+			d.rotation_degrees.x = 9
+			Kit.box(_head, Vector3(0.56, 0.3, 0.16), Vector3(0, 0.14, 0.2), c)
+			for sx in [-1.0, 1.0]:
+				Kit.box(_head, Vector3(0.08, 0.3, 0.32), Vector3(0.285 * sx, 0.14, 0.05), c)
+				Kit.box(_head, Vector3(0.07, 0.16, 0.08), Vector3(0.24 * sx, 0.36, -0.2), c)        # a curtain either side of the face
+		9:  # shaved: nothing at all
+			pass
 
 
 func _process(delta: float) -> void:
@@ -335,7 +423,14 @@ func _process(delta: float) -> void:
 	if _blink < 0.0:
 		_blink = randf_range(2.0, 5.0)
 	for e in _eyes:
-		e.scale.y = lerpf(e.scale.y, 0.15 if closed else 1.0, minf(1.0, delta * 30.0))
+		e.scale.y = lerpf(e.scale.y, 0.15 if closed else _lids, minf(1.0, delta * 30.0))
+	if _smoke != null:
+		for i in _smoke.get_child_count():
+			var puff: Node3D = _smoke.get_child(i)
+			var f := fmod(_t * 0.35 + float(i) / 3.0, 1.0)
+			puff.position = Vector3(sin(_t * 1.7 + i) * 0.02 * f, 0.02 + f * 0.2, 0.0)
+			puff.scale = Vector3.ONE * (0.4 + f * 1.4) * (1.0 - f * 0.55)
+		_smoke.global_rotation = Vector3.ZERO           # smoke goes up, whichever way the cigarette points
 	_zzz.visible = sleeping
 	if sleeping:
 		_zzz.position.y = 1.75 + fmod(_t * 0.35, 0.5)

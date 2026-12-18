@@ -39,6 +39,17 @@ func run(difficulty: String = "survivor", seed_v: int = 1, quiet: bool = true) -
 		Game.comms.prompts.clear()
 
 
+func run_as(character: String, difficulty: String = "survivor", seed_v: int = 1) -> void:
+	## A fresh quiet run as one of the authored characters.
+	Game.time.manual = true
+	var who: Dictionary = (Db.characters[character].look as Dictionary).duplicate(true)
+	who["character"] = character
+	Game.new_run(difficulty, who, false, seed_v)
+	Game.time.timers.clear()
+	Game.comms.meetings.clear()
+	Game.comms.prompts.clear()
+
+
 func at_work(minute: int = 600) -> void:
 	## Jump the clock to a minute of the current day without simulating.
 	Game.time.minute = float(minute)

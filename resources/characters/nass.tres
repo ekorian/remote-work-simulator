@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CharacterDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/character_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "nass"
+display_name = "Nass Boulette"
+tagline = "Small, bald, fast, and impossible to listen to"
+blurb = "A small slim bald man whose voice comes entirely out of his nose. Brilliant in writing. A problem on calls."
+order = 2
+look = {"name": "Nass Boulette", "skin": 2, "hair": 9, "hair_color": 0, "shirt": 4, "pants": 0, "accessory": 0, "height": 0.86, "build": 0.4}
+habits = []
+traits = {"speed": 1.18, "walk_cost": 0.7, "stomach": 0.7, "chat_bluff": 7.0, "call_bluff": -8.0, "absent": 0.8}
+perks = ["Quick on his feet: 18% faster, and walking costs 30% less.", "Better in writing: +7% on lies told by message.", "Easy to overlook: unexplained absence raises 20% less Suspicion.", "No habit to feed."]
+flaws = ["That voice: -8% on lies told out loud, on any call.", "Small stomach: he is full after very little."]
+kit = []
+story = ["Nass Boulette has a voice that makes people end meetings early.", "SynerCorp took him on because his emails are perfect. They have not yet heard him speak.", "He intends to keep it that way until Friday."]
+voice = "nass"

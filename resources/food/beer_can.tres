@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="FoodDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/food_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "beer_can"
+display_name = "Can of Beer"
+group = "booze"
+model = "beer_can"
+tint = Color(0.86, 0.66, 0.2, 1)
+bites = 3
+energy = 3.0
+health = 2.0
+fullness = 9.0
+smoke = 0.0
+booze = 1.0
+weed = 0.0
+blurb = "Cold, cheap, and technically a lunch."
+trash = "trash_can"
+trash_name = "Crushed Can"
+price = 4

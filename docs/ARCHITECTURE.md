@@ -24,7 +24,7 @@ scenes/          main.tscn plus one folder per area: main_menu, apartment,
                  player, workstation, ui, events
 scripts/core/        GameManager, TimeManager, PlayerStats, EconomyManager,
                      SaveManager, Bus, Cfg, audio, prefs, main (screen flow)
-scripts/simulation/  WorkSystem, Comms, Home, Presence, Activities
+scripts/simulation/  WorkSystem, Comms, Home, Needs, Presence, Activities
 scripts/deception/   DeceptionManager, Claim
 scripts/automation/  AutomationManager
 scripts/events/      EventDirector, Dialogue, Tutorial
@@ -33,7 +33,7 @@ scripts/data/        Resource classes (one per content type) and Db
 scripts/player/      Player (first person), Character (the body in the menus)
 scripts/apartment/   World, Apartment, Interactable, Holdable, Kit, FoodKit
 scripts/town/        Town, TownPerson
-scripts/ui/          HUD, SynerOS desktop, dialogs, menus, shared widgets
+scripts/ui/          HUD, SynerOS desktop, dialogs, menus, story cards, shared widgets
 resources/           all authored content, as .tres
 tests/               headless tests and the screenshot/autoplay harness
 tools/               setup, validation, tests, screenshots, audio generation
@@ -60,8 +60,9 @@ system as a child node and exposes it as a typed member.
 | `Game.presence` | Presence | Online status; whether an absence is explained |
 | `Game.activities` | Activities | The timed activity in progress |
 | `Game.home` | Home | What each apartment object does; state of the flat |
+| `Game.needs` | Needs | Habit bars (smoke, drink, weed), how drunk and how high you are |
 | `Game.comms` | Comms | Threads, prompts, mail, calendar, meetings, live calls |
-| `Game.tutor` | Tutorial | Per-day checklist and one-off hints |
+| `Game.tutor` | Tutorial | The opening cards, the per-day checklist, one-off hints, and `advice()`: what to do now |
 
 Every system extends `GameSystem` and implements `setup_run()`, `new_day()`,
 `save_state()` and `load_state()`.
@@ -108,7 +109,8 @@ in `scripts/data/`:
 | `resources/tasks` | TaskDef | Tickets |
 | `resources/balancing` | DifficultyDef | The four difficulties |
 | `resources/text` | TextBankDef | Flavour lines |
-| `resources/food` | FoodDef | Junk food: name, model, bites, energy, health, fullness, what it leaves |
+| `resources/food` | FoodDef | Junk food and vices: name, model, bites, energy, health, fullness, smoke, booze, weed, what it leaves |
+| `resources/characters` | CharacterDef | Who you can play as: look, traits, habits, kit, story, voice |
 
 `Db.load_all()` reads them once into dictionaries keyed by id. The files are
 the source of truth and can be edited in the Godot inspector or as text.
@@ -163,6 +165,50 @@ does.
 
 A claim that expires or is verified without being caught counts as a
 successful deception.
+
+## Characters, traits and habits
+
+`Game.player` is the look dictionary the 3D rig reads, plus `character`: the
+id of a `CharacterDef`, or nothing for a character of your own.
+`Game.character()` returns the definition either way.
+
+Nothing in the rules names a character. A trait is a number in the
+definition's `traits`, and the place it applies asks for it:
+
+```gdscript
+c += Game.factor("bluff")                       # flat: added
+mult *= Game.factor("speed")                    # everything else: multiplied
+```
+
+`Game.factor(key)` is the character's trait combined with `Needs.mod(key)`,
+which is what your current state (craving, tipsy, drunk, high) does to the
+same number. Keys: `speed`, `walk_cost`, `stomach`, `food`, `leisure`, `bluff`,
+`call_bluff`, `chat_bluff`, `energy_cost`, `work_hp`, `desk_drain`, `ill_decay`,
+`window`, `absent`. So a new character is a resource file, and a new state is a
+case in `Needs.mod`.
+
+`Needs` holds `levels` (one bar per habit the character has), `drunk` (units
+of alcohol) and `high` (minutes left). It decays them on the minute tick,
+applies the cost of a low or empty bar, and announces each dip once. What a
+cigarette or a beer does comes from the item: `Home.eat` hands the `FoodDef`
+to `Needs.take(def, share)`, which reads `smoke`, `booze` and `weed`. The
+action is `vice` rather than `eat`, so it is counted and taught separately.
+
+The rig (`Character`) reads optional look keys beyond the original six:
+`height`, `build`, `beard`, `tooth_gap`, `red_eyes`, `cig`. Everything hangs
+off one scaled node, so height is a scale; build widens the torso and limbs
+and adds a belly; `Player.dress` moves your eye height and thickens the
+first-person forearm to match.
+
+## Guidance
+
+`Tutorial.advice()` returns `{text, at, urgent}`: the most useful thing to do
+right now, read from the same state the UI shows, with `at` naming the object
+to go to. It is a pure function of the simulation, so `tests/rules_test`
+checks it situation by situation. Checklist steps carry an `at` too.
+`Tutorial.target()` is whichever applies, and `World._update_marker` hangs a
+point over that object: drawn without a depth test, scaled with distance, and
+hidden while you are sitting, busy, or already looking at it.
 
 ## Colleagues
 
@@ -226,7 +272,8 @@ An `EventDef` says how it can happen:
 - Otherwise it only fires when something calls `Game.events.fire(id, ctx)`:
   a choice outcome, a claim follow-up, a gadget failure.
 
-`conditions` keys: `day_min`, `day_max`, `from`, `to`, `flag`, `not_flag`,
+`conditions` keys: `habit` (true: only for characters with one; false: only
+without), `habit_low`, `drunk`, `high`, `day_min`, `day_max`, `from`, `to`, `flag`, `not_flag`,
 `not_flags`, `owns`, `tier_min`/`tier_max` (`{npc: tier}`), `ability`,
 `susp_min/max`, `ill_min/max`, `absent_min`, `status`, `escalation_min`,
 `claim`, `open_task`, `urgent_task`, `faked_task`.
@@ -372,9 +419,16 @@ The rules stay in the simulation and know nothing of the street's shape:
 - **A character:** add an `NpcDef`. They get relationship, mood and knowledge
   tracking automatically and can be the `from` of any event. Set `colleague`
   and give them `favours` and they can be befriended and may tell on you.
-- **A voice:** add an entry to `VOICES` in `tools/gen_audio.py` (and a case in
-  `wreck()` if the line should sound damaged), run it, and name the voice on
-  an NpcDef or a call.
+- **A voice:** add an entry at the end of `VOICES` in `tools/gen_audio.py`
+  (each voice is seeded by its position, so the end keeps the others as they
+  are; add a case in `wreck()` if the line should sound damaged), run it, and
+  name the voice on an NpcDef, a CharacterDef or a call.
+- **Somebody to play as:** add a `CharacterDef`. Give them a `look`, `traits`
+  from the list under "Characters, traits and habits", `habits`, and a `kit`
+  that includes something for each habit.
+- **Something to smoke or drink:** a `FoodDef` in group `smoke`, `booze` or
+  `weed` with a non-zero `smoke`, `booze` or `weed`, a model in `FoodKit`, and
+  a place on a shop's `extra` list.
 - **A call:** an `EventDef` of kind `call` plus a `DialogueDef`. A schedule
   makes it part of someone's story; `pool = "weird"` makes it a strange call.
 - **An apartment object:** add it to `Home.THINGS`, give it options in
@@ -391,7 +445,12 @@ cache is refreshed). `tools/validate.sh` checks every reference.
 ## Known limitations
 
 - Tickets, prompts, meetings and mails are Dictionaries, not typed classes.
-- One save version (5); older saves are rejected rather than migrated.
+- One save version (6); older saves are rejected rather than migrated.
+- Smoking and drinking are invisible to everybody else: nobody in the street
+  or on a call reacts to the cigarette itself, only to how drunk or how high
+  you are.
+- Habits are fed one item at a time from your hand. There is no ashtray, no
+  lighter and no way to share one with a colleague.
 - People in the street do not collide with you or with each other, and walk
   fixed routes; cars are parked for good.
 - The street is lit with real sun shadows; the flat is not (see `_update_sky`),

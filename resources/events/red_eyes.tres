@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="EventDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/event_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "red_eyes"
+title = "Red eyes on camera"
+kind = "system"
+action = "inject"
+trigger = "call_join"
+cooldown = 0
+conditions = {"high": true}
+args = {"dialogue": "red_eyes", "chance": 55}
+difficulty = {"intern": {"chance": 0.6}, "senior": {"chance": 1.3}}
+schedule = []

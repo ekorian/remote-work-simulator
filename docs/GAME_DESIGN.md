@@ -18,6 +18,81 @@ with most of the colour taken out, dark floorboards, a haze that takes the far
 side of every room, and a picture drawn small and blown up so its pixels show.
 The jokes are bright; the house is not.
 
+## Who you are
+
+A new game asks who you are: one of five authored characters, or one you put
+together (skin, hair, beard, build, height, clothes, and any habits you want).
+A character is a look, a handful of traits that change the numbers, and
+perhaps a habit.
+
+| | Traits | Habit | Starts with |
+| --- | --- | --- | --- |
+| Offermane | Stomach x1.6, food x1.25, leisure x1.1; speed x0.86, walking costs x1.5 | Drink | Two cans of beer |
+| The Manager | +8% on every lie, Illusion fades x0.8; walking costs x1.25 | Smoke | A pack of cigarettes |
+| Nass Boulette | Speed x1.18, walking costs x0.7, +7% on lies by message, absence noticed x0.8; -8% on lies on any call, stomach x0.7 | None | Nothing |
+| Cockpit | Leisure x1.35, desk drain x0.6, stomach x1.2; Illusion fades x1.25, time to answer x0.85 | Smoke, Weed | A pack and a joint |
+| Moritz | Energy costs x0.75, time to answer x1.15; leisure x0.85, stomach x0.85 | Drink | Two cans of beer |
+
+Height is real: a tall character's eyes are higher, a short one's lower. Each
+of the five has a voice of their own, heard when they answer on a call. A
+character of your own has no traits.
+
+## Habits
+
+A habit is a bar from 0 to 100, shown under the four resources for the
+characters who have one. It starts the week at 72, starts every later day at
+55, and falls every minute you are awake (Smoke fastest, Weed slowest).
+
+- **Under 40** you want one: -8% on every lie, leisure does 15% less, and
+  Energy leaks.
+- **Under 12** you need one: -16% on every lie, leisure does barely half,
+  Energy leaks, and Health goes with it, about seven points an hour
+  (once, however many habits have run out).
+
+| | Fills | Also |
+| --- | --- | --- |
+| Pack of Cigarettes (6) | Smoke +34 each | A little Health each |
+| Joint (3 drags) | Weed +60, Smoke +30 | 90 minutes high; you are hungry again |
+| Special Brownie (2 bites) | Weed +80 | 120 minutes high |
+| Can of Beer (3 gulps) | Drink +36 | 1 unit of alcohol |
+| Bottle of Red (6) | Drink +100 | 3.2 units. Does not fit in a pocket |
+| Flask of Whisky (3) | Drink +86 | 2.4 units |
+
+Anybody can smoke, drink or get high; only somebody with the habit has a bar
+for it to fill.
+
+- **Alcohol** is counted in units, and you lose one about every hour and a
+  half. Tipsy (+5% on lies, leisure does more) at about one unit, drunk (-14%
+  on lies, a fifth less time to answer, slower on your feet, and the room
+  moves) at about two and a half, plastered (worse, and it costs Health)
+  past four. A habitual drinker carries an extra 1.3 units without showing
+  it. Go to bed drunk and you wake up with a hangover.
+- **High**: leisure and food do a fifth more. For anybody but a habitual
+  smoker it also costs 5% on lies and 15% of the time to answer.
+- Martin may notice: a drunk message gets "Everything OK over there?", and
+  red eyes on a video call get a question at the start of it.
+
+Where it comes from: your pocket on Monday, two cans in the fridge door every
+morning, a parcel from your mum on Monday morning, the QuickStop (beer and
+cigarettes) and the Tabac. When a bar runs low the coach says where the
+nearest one is, down to which key takes it out of your pocket, and Dave
+offers to cover for you while you have it.
+
+## Knowing what to do
+
+- **The opening.** With the guided first day on, a new game starts with three
+  cards: who you are, what the job is, and the three ways it ends.
+- **The checklist.** One list per day in the corner of the screen. Each step
+  has somewhere to be, and a yellow point hangs over it, visible through
+  walls. The clock does not start until you log in for the first time.
+- **What now.** Once the checklist has nothing to say, one line under your
+  stats names the most useful thing to do right now, in this order: a call
+  ringing, a habit that has run out, burnout, a message about to expire,
+  exhaustion, a habit running low, a message waiting, an unexplained absence,
+  nobody knowing what you do, a meeting about to start, a ticket about to be
+  due. The same yellow point follows it. "Contextual tips" in Settings turns
+  both off.
+
 ## The loop
 
 A workday is 08:59 to 17:00 at 1.25 game minutes per real second (about 6.5
@@ -122,7 +197,8 @@ Rules that apply to all of them:
 Every morning there is junk food lying about the flat: on the desk, the coffee
 table, the kitchen counter, the nightstand. Nobody remembers buying it.
 
-- **39 kinds** in five groups: sweet (donut, cookie, chocolate bar, cupcake,
+- **39 kinds** (the cigarettes and bottles under "Habits" are extra, and never
+  turn up by themselves) in five groups: sweet (donut, cookie, chocolate bar, cupcake,
   cake, pretzel...), frozen (cone, tub, ice lolly, pudding), crunchy (crisps,
   popcorn, nachos, dry cereal, onion rings), hot (pizza, burger, hot dog,
   fries, nuggets, taco, burrito, toastie, drumsticks, corn dog, noodles,
@@ -160,7 +236,8 @@ There is no loading screen: the flat and the street are one place.
 
 | Place | What it is for |
 | --- | --- |
-| QuickStop | Sweets, crisps, drinks, ice cream, scratch cards, the paper. Open 07:00 to 23:30 |
+| QuickStop | Sweets, crisps, drinks, ice cream, beer, cigarettes, scratch cards, the paper. Open 07:00 to 23:30 |
+| Corner Tabac | A kiosk next door, to the right of your front door: cigarettes, joints, brownies, beer, wine, whisky, all on the counter. Open 07:30 to 23:30 |
 | Patty's Take-Away | Hot food. Open 10:30 to 22:00 |
 | Odds & Ends | Objects: gnome, cactus, trophy, teddy, snow globe, basketball, a business book, flowers, a rubber duck. Open 10:00 to 19:00 |
 | Coffee cart | Take-away coffee (counts as a coffee), donuts, pretzels. Open 07:30 to 16:30 |
@@ -192,6 +269,27 @@ There is no loading screen: the flat and the street are one place.
   Martin seeing you himself is the worst of all. Nobody minds at lunch
   (12:00 to 12:45), in the evening, or while a story covers your absence.
   Sitting with a friend in the park counts as being in a meeting with them.
+
+## The work computer
+
+SynerOS opens on **Today**, which is enough to play the whole week from:
+
+- everybody who is waiting for an answer, each with their message, the time
+  left and the answers under it (the first three in full, the rest a line
+  each);
+- the next meeting once it is less than 45 minutes away, with the ways out;
+- your open tickets, soonest first, each with the bar Martin sees and one
+  button: post a fake progress update;
+- two ways to look busy: the day's fake status report, and an emoji.
+
+The full apps are in the sidebar under plain names: Chat (colleagues,
+friendship and favours), Tickets (every way out of one), Meetings (the
+calendar and fake blocks), Mail and Gadgets (ShadowIT: gadgets and the Alibi
+Ledger). Mail appears with the first mail, Gadgets on Tuesday or with your
+first lie. On a ticket, the two obvious moves (fake it, say it is blocked)
+are showing and the rest are behind "More ways out". Choosing an excuse shows
+the four likeliest stories with what each one risks; the others are a click
+away.
 
 ## Tickets
 
@@ -348,7 +446,7 @@ of signal, and Gerald sounds like he is at the bottom of a lift shaft.
 
 | Day | Introduces | Notable events |
 | --- | --- | --- |
-| Monday | Controls, the workstation, messaging, fake progress, the first lie | Standup, sprint planning, first tickets, the timesheet, Brenda's welcome call |
+| Monday | Controls, the workstation, messaging, fake progress, the first lie | Standup, sprint planning, first tickets, the timesheet, Brenda's welcome call, a parcel from your mum, Dave on where the Tabac is, Priya on lunch |
 | Tuesday | Automation: MouseMover and the Keyboard Duck go on sale | Phishing test, the calendar-conflict trick, a reply-all storm, Gerald, Dave at the driving range, Priya |
 | Wednesday | "Trust, but verify": stories get checked; the Alibi Ledger | A device scan, a production incident, the connection-trouble question, Mandatory Fun, Brenda's secrets, Kevin's dashboard |
 | Thursday | Gadget strain, failures and combinations | SynerWatch goes live, the skip-level with senior management, a productivity audit, a 1:1, Dave's vendor, Priya's resignation |
@@ -368,7 +466,7 @@ Every interactive object has a purpose:
 
 | Room | Object | Purpose |
 | --- | --- | --- |
-| Office | Work Computer | SynerOS: Teams, Tasks, Calendar, Mail, ShadowIT |
+| Office | Work Computer | SynerOS: Today, Chat, Tickets, Meetings, Mail, Gadgets |
 | | Keyboard & Mouse | Wiggle to stay Available; switch and service gadgets |
 | | Coffee Mug | A sip of Energy; wedge it on the spacebar to fake typing |
 | | Company Laptop | Force an update: 30 excused minutes, and evidence for a crash |
@@ -379,7 +477,7 @@ Every interactive object has a purpose:
 | Living room | Sofa, Television, Console | Health and Energy; TV can inspire an excuse |
 | | Bookshelf | Fluent in Buzzword: better jargon |
 | | Exercise Bike | Health, clears jitters, cheaper actions for a while |
-| Kitchen | Refrigerator, Microwave, Table | Food; limited stock per day. The fridge also hands you something to carry; the microwave heats what you hold |
+| Kitchen | Refrigerator, Microwave, Table | Food; limited stock per day. The fridge also hands you something to carry, and has two cans of beer in the door; the microwave heats what you hold |
 | | Kitchen Bin | Rubbish goes here (by hand, or thrown) |
 | | Coffee Machine | Energy; refills the mug; too many cause jitters |
 | Bedroom | Bed | Naps by day; sleep ends the evening |

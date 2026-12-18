@@ -30,6 +30,10 @@ var _bars: Dictionary = {}
 var _vals: Dictionary = {}
 var _deltas: Dictionary = {}
 var _delta_state: Dictionary = {}
+var _needs: VBoxContainer            ## one row per habit this character has
+var _need_bars: Dictionary = {}
+var _need_vals: Dictionary = {}
+var _need_sig := "?"
 var _why: Label
 var _why_until := 0.0
 var _money: Label
@@ -42,6 +46,10 @@ var _heat: Label
 var _buffs: HFlowContainer
 var _tut: PanelContainer
 var _tut_body: VBoxContainer
+var _coach: PanelContainer         ## "what now": one line, always there unless tips are off
+var _coach_label: Label
+var _coach_text := ""
+var _coach_tick := 0.0
 var _inbox: VBoxContainer
 var _inbox_rows: Array = []
 var _prompt: PanelContainer
@@ -79,6 +87,7 @@ func _ready() -> void:
 	Game.stats.changed.connect(_on_stat)
 	Game.economy.money_changed.connect(_on_money)
 	Game.stats.buffs_changed.connect(func(): _dirty = true)
+	Game.needs.changed.connect(func(): _dirty = true)
 	Game.economy.favors_changed.connect(func(_v): _dirty = true)
 	Bus.toast.connect(toast)
 	Bus.comms_changed.connect(func(): _dirty = true)
@@ -186,6 +195,43 @@ func _stat_row(parent: Control, stat: String, text: String) -> void:
 	_delta_state[stat] = {"sum": 0.0, "until": 0.0}
 
 
+func _build_needs() -> void:
+	## Habit bars: only the ones this character has, so most people see none.
+	var ids: Array = Game.needs.levels.keys()
+	var sig := ",".join(ids)
+	if sig == _need_sig:
+		return
+	_need_sig = sig
+	UI.clear(_needs)
+	_need_bars.clear()
+	_need_vals.clear()
+	_needs.visible = not ids.is_empty()
+	for h in ids:
+		var info: Dictionary = Needs.HABITS[h]
+		var col: Color = info.color
+		var row := UI.hbox(8)
+		row.add_child(UI.icon(str(h), 20, col))
+		var name_l := UI.label(str(info.name), 13, UI.TEXT, true)
+		name_l.custom_minimum_size = Vector2(74, 0)
+		row.add_child(name_l)
+		var b := StatBar.new()
+		b.color = col
+		b.ticks = [int(Needs.LOW)]
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		b.custom_minimum_size = Vector2(60, 13)
+		row.add_child(b)
+		var val := UI.title("100", 17)
+		val.custom_minimum_size = Vector2(34, 0)
+		val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		row.add_child(val)
+		row.add_child(UI.gap(32, 1))
+		row.tooltip_text = "%s: a habit. It falls all day. Under %d your lies land worse, leisure does less and your energy leaks; nearly empty, it costs Health. Fix: %s." % [str(info.name), int(Needs.LOW), str(info.fix)]
+		_needs.add_child(row)
+		_need_bars[h] = b
+		_need_vals[h] = val
+
+
 func _chip(icon_name: String, color: Color, tip: String) -> Array:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", UI.sb(Color(0, 0, 0, 0.28), 20, 0, Color.TRANSPARENT, 9, 3))
@@ -223,7 +269,11 @@ func _build_column() -> void:
 	(_bars.energy as StatBar).get_parent().tooltip_text = "Energy: spent on lying, faking and walking. Restored by food, coffee and naps."
 	(_bars.susp as StatBar).get_parent().tooltip_text = "Suspicion: how sure management is that you do nothing. At 100 you are fired."
 	(_bars.ill as StatBar).get_parent().tooltip_text = "Productivity Illusion: how productive you LOOK. Above 60 suspicion fades; below 25 it climbs."
-	var chips := UI.hbox(6)
+	_needs = UI.vbox(7)
+	v.add_child(_needs)
+	var chips := HFlowContainer.new()          # wraps: five chips do not always fit on one line
+	chips.add_theme_constant_override("h_separation", 6)
+	chips.add_theme_constant_override("v_separation", 5)
 	v.add_child(chips)
 	var c1 := _chip("coin", UI.ACCENT, "Cash to spend. Salary lands at 17:00.")
 	_money = c1[1]
@@ -256,6 +306,16 @@ func _build_column() -> void:
 	_column.add_child(_tut)
 	_tut_body = UI.vbox(6)
 	_tut.add_child(_tut_body)
+	# What now: the one thing most worth doing, when the checklist has nothing to say.
+	_coach = PanelContainer.new()
+	_coach.add_theme_stylebox_override("panel", UI.sb(Color(UI.INK, 0.86), 12, 0, UI.TEAL, 12, 9))
+	_coach.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_column.add_child(_coach)
+	var ch := UI.vbox(2)
+	_coach.add_child(ch)
+	ch.add_child(UI.label("WHAT NOW", 11, UI.TEAL, true))
+	_coach_label = UI.wrap("", 13, UI.TEXT)
+	ch.add_child(_coach_label)
 	# Live stories
 	_claims = UI.vbox(5)
 	_claims.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -570,6 +630,12 @@ func _process(delta: float) -> void:
 		var left := float(_delta_state[stat].until) - now_s
 		(_deltas[stat] as Label).modulate.a = clampf(left / 0.6, 0.0, 1.0)
 	_why.modulate.a = clampf((_why_until - now_s) / 0.8, 0.0, 1.0)
+	_build_needs()
+	for h in _need_bars:
+		var lvl := Game.needs.level(str(h))
+		(_need_bars[h] as StatBar).value = lvl
+		(_need_bars[h] as StatBar).pulse = lvl < Needs.LOW
+		(_need_vals[h] as Label).text = str(int(round(lvl)))
 	(_bars.susp as StatBar).pulse = Game.stats.get_value("susp") >= 75.0
 	(_bars.health as StatBar).pulse = Game.stats.get_value("health") <= 25.0
 	_money.text = "$%d" % Game.economy.money
@@ -591,10 +657,31 @@ func _process(delta: float) -> void:
 			(row.bar as StatBar).color = UI.RED if left < 6.0 else (UI.ACCENT if left < 12.0 else UI.GREEN)
 			(row.time as Label).text = "%d min" % int(maxf(0.0, ceil(left)))
 	_clock_card.visible = not desk_mode
+	_update_coach(delta)
 	if _layout_dirty:
 		_layout_dirty = false
 		_place_toasts()
 	_update_world_widgets()
+
+
+func _update_coach(delta: float) -> void:
+	## Twice a second is plenty: it reads half the game.
+	_coach_tick -= delta
+	if _coach_tick > 0.0:
+		return
+	_coach_tick = 0.5
+	var tip: Dictionary = Game.tutor.advice() if bool(Prefs.get_v("hints")) and not Game.tutor.active() and not Game.paused else {}
+	_coach.visible = not tip.is_empty()
+	if tip.is_empty():
+		return
+	var urgent := bool(tip.get("urgent", false))
+	if str(tip.text) != _coach_text:
+		_coach_text = str(tip.text)
+		_coach_label.text = _coach_text
+		var sbx := UI.sb(Color(UI.INK, 0.86), 12, 0, UI.RED if urgent else UI.TEAL, 12, 9)
+		sbx.border_width_left = 4
+		_coach.add_theme_stylebox_override("panel", sbx)
+		(_coach.get_child(0).get_child(0) as Label).add_theme_color_override("font_color", UI.RED if urgent else UI.TEAL)
 
 
 func _update_world_widgets() -> void:
@@ -633,7 +720,7 @@ func _update_world_widgets() -> void:
 		elif not Game.economy.can_afford(cost):
 			_prompt_hint.text = "You can't afford it"
 		else:
-			_prompt_hint.text = "Buy" + (("  -  +%d Energy" % int(Db.foods[what].energy)) if Db.foods.has(what) else "")
+			_prompt_hint.text = "Buy" + (("  -  " + Game.home.gives(Db.foods[what])) if Db.foods.has(what) else "")
 	elif fi != null:
 		var it := Game.home.item(fi.item_id)
 		_prompt_title.text = fi.title
@@ -668,10 +755,17 @@ func _update_world_widgets() -> void:
 			var view := Game.home.bite_view(it)
 			var total := int(Game.home.food(it).get("bites", 1))
 			var parts: Array = ["%d of %d left" % [int(it.bites), total]]
+			var go: String = {"Smoke": "a drag", "Drink": "a gulp"}.get(str(view.verb), "a bite")
 			if float(view.energy) >= 0.5:
-				parts.append("+%d Energy a bite" % int(round(float(view.energy))))
+				parts.append("+%d Energy %s" % [int(round(float(view.energy))), go])
 			if absf(float(view.health)) >= 0.5:
 				parts.append("%+d Health" % int(round(float(view.health))))
+			if float(view.smoke) > 0.0:
+				parts.append("+%d Smoke" % int(round(float(view.smoke))) if Game.needs.has("smoke") else "you do not smoke")
+			if float(view.booze) > 0.0:
+				parts.append("+%d Drink" % int(round(float(view.booze) * Needs.DRINK_PER_UNIT)) if Game.needs.has("drink") else "strong stuff")
+			if float(view.weed) > 0.0:
+				parts.append("+%d Weed" % int(round(float(view.weed) * Needs.WEED_PER_MINUTE)) if Game.needs.has("weed") else "%d min high" % int(round(float(view.weed))))
 			if bool(it.get("hot", false)):
 				parts.append("hot")
 			_held_hint.text = "  -  ".join(parts) if bool(view.ok) else str(view.why)
@@ -746,6 +840,11 @@ func _rebuild_lists() -> void:
 		pl.mouse_filter = Control.MOUSE_FILTER_STOP
 		pl.tooltip_text = str(b.desc)
 		_buffs.add_child(pl)
+	for st in Game.needs.states():
+		var sp := UI.pill(str(st.name), UI.GREEN if bool(st.good) else UI.ORANGE, 11)
+		sp.mouse_filter = Control.MOUSE_FILTER_STOP
+		sp.tooltip_text = str(st.desc)
+		_buffs.add_child(sp)
 	if str(Game.home.outfit) != "casual":
 		var o: Dictionary = Home.OUTFITS[str(Game.home.outfit)]
 		var pl := UI.pill("Wearing: %s" % ("shirt" if str(Game.home.outfit) == "shirt" else "pajamas"), UI.BLUE, 11)
@@ -772,7 +871,17 @@ func _rebuild_lists() -> void:
 			_tut_body.add_child(UI.title(Game.comms.fmt(str(st.title)), 19))
 			_tut_body.add_child(UI.wrap(Game.comms.fmt(str(st.text)), 13, UI.TEXT))
 		if bool(Game.time.hold):
-			_tut_body.add_child(UI.wrap("The clock is paused until you use something.", 12, UI.TEAL))
+			_tut_body.add_child(UI.wrap("The clock is paused until you log in. Take your time.", 12, UI.TEAL))
+		# What is still to come today, so the list has an end.
+		var later: Array = []
+		var seen := false
+		for other in Game.tutor.steps_today():
+			if seen:
+				later.append(Game.comms.fmt(str(other.title)))
+			elif str(other.id) == str(st.get("id", "")):
+				seen = true
+		if not later.is_empty():
+			_tut_body.add_child(UI.wrap("Then: " + "  >  ".join(later.slice(0, 3)) + ("  ..." if later.size() > 3 else ""), 11, UI.DIM))
 	# Stories on record: what you must not do while each one lasts.
 	UI.clear(_claims)
 	var live := Game.deception.live_claims()

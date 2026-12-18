@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="FoodDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/food_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "whisky_flask"
+display_name = "Flask of Whisky"
+group = "booze"
+model = "whisky_flask"
+tint = Color(0.72, 0.44, 0.16, 1)
+bites = 3
+energy = 2.0
+health = 1.0
+fullness = 3.0
+smoke = 0.0
+booze = 2.4
+weed = 0.0
+blurb = "Fits in a pocket. That is the whole design brief."
+trash = "trash_flask"
+trash_name = "Empty Flask"
+price = 10

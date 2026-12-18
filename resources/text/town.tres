@@ -32,6 +32,12 @@ lines = {
     "The gnome is not haunted. I'd have charged more.",
     "You break it, you bought it. You look at it too long, you bought it."
   ],
+  "clerk_tabac": [
+    "Cigarettes, bottles, and a shelf I do not have to keep under the counter any more.",
+    "You look like a man with a meeting to avoid.",
+    "Everything here is bad for you. That is the business model.",
+    "The brownies are stronger than the wine. Nobody ever believes me."
+  ],
   "clerk_cart": [
     "One coffee, coming up. It's the only thing I make.",
     "Oat, soy or regret?",

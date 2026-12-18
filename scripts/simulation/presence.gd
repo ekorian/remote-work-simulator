@@ -139,7 +139,7 @@ func absent() -> bool:
 func passive() -> void:
 	## Per-minute consequences during work hours.
 	if absent():
-		Game.stats.add("susp", Cfg.SUSP_ABSENT, "Unexplained absence")
+		Game.stats.add("susp", Cfg.SUSP_ABSENT * Game.factor("absent"), "Unexplained absence")
 		absent_run += 1
 		absent_total += 1
 		Game.bump("absent_min")

@@ -98,6 +98,7 @@ const DEFS := {
 	# --- Leisure and upkeep ------------------------------------------------
 	"leisure": {"cls": Cls.LEISURE, "label": "Relax", "en": 0},
 	"eat": {"cls": Cls.LEISURE, "label": "Eat", "en": 0},
+	"vice": {"cls": Cls.LEISURE, "label": "Smoke or drink", "en": 0},
 	"maintain": {"cls": Cls.UPKEEP, "label": "Service the gadgets", "en": -8},
 	"fix_printer": {"cls": Cls.UPKEEP, "label": "Clear the paper jam", "en": -7},
 	"toggle_gadget": {"cls": Cls.UPKEEP, "label": "Toggle a gadget", "en": 0},
@@ -149,6 +150,8 @@ func energy_cost(id: String) -> float:
 	var en := float(DEFS.get(id, DEFS["use"]).get("en", 0))
 	if en < 0.0 and Game.active and id in ["fake_update", "fake_report", "jargon"] and Game.automation.can("free_jargon"):
 		return 0.0
+	if en < 0.0 and Game.active:
+		en *= Game.factor("energy_cost")
 	return -en
 
 
@@ -157,7 +160,7 @@ func hp_cost(id: String) -> float:
 	var d := Game.diff()
 	match cls_of(id):
 		Cls.WORK:
-			return float(d.work_hp)
+			return float(d.work_hp) * Game.factor("work_hp")
 		Cls.STRESS:
 			return 12.0 if bool(d.lethal) else clampf(float(d.work_hp) * 0.6, 3.0, 12.0)
 	return 0.0

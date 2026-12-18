@@ -14,6 +14,8 @@ var hotkeys := false               ## number keys pick answers
 var only: Array = []               ## restrict the excuse picker to these claim ids
 var picker_height := 330.0         ## visible height of the (scrolling) excuse picker
 var columns := 2
+var shortlist := 4                 ## stories offered at first: the likeliest ones. The rest are a click away
+var _all := false                  ## the whole list of stories is showing
 var _choices: Array = []
 var _picking := -1                 ## index of the excuse choice being expanded
 var _armed := -1                   ## index of a lethal choice awaiting confirmation
@@ -38,6 +40,7 @@ func show_excuses(ctx: String, to: String = "", restrict: Array = []) -> void:
 	only = restrict
 	show_choices([{"t": "Make an excuse...", "a": "excuse", "excuse": true}], ctx, to)
 	_picking = 0
+	_all = false
 	_build()
 	picking_changed.emit(true)
 
@@ -71,7 +74,7 @@ func _build_excuses() -> void:
 			_build()
 			picking_changed.emit(false)
 		, "os_ghost" if light else "ghost", 13))
-	var t := UI.label("Pick your story. It goes on record: while it lasts, don't do what would contradict it.", 13, _dim())
+	var t := UI.label("Pick a story. It goes on record: while it lasts, do not do what would give it away.", 13, _dim())
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	head.add_child(t)
@@ -88,9 +91,22 @@ func _build_excuses() -> void:
 	var text_col: Color = UI.OS_TEXT if light else UI.TEXT
 	var good_col: Color = Color("1f8f4a") if light else Color("8fe0a6")
 	var bad_col: Color = Color("b3243a") if light else Color("ff9aa8")
+	# The likeliest stories first, the ones that cannot work last.
+	var stories: Array = []
 	for e in Game.deception.options(context, listener):
-		if not only.is_empty() and not str(e.id) in only:
-			continue
+		if only.is_empty() or str(e.id) in only:
+			stories.append(e)
+	stories.sort_custom(func(a, b):
+		var da: bool = bool(a.burned) or str(a.conflict) != ""
+		var db: bool = bool(b.burned) or str(b.conflict) != ""
+		if da != db:
+			return db
+		return float(a.chance) > float(b.chance))
+	var hidden := 0
+	if not _all and stories.size() > shortlist + 1:
+		hidden = stories.size() - shortlist
+		stories = stories.slice(0, shortlist)
+	for e in stories:
 		var c := UI.Clicky.new()
 		c.setup(UI.OS_SOFT if light else UI.PANEL2, UI.OS_LINE if light else UI.LINE, 1, light)
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -112,12 +128,17 @@ func _build_excuses() -> void:
 		if int(e.uses) > 0:
 			top.add_child(UI.pill("used %dx" % int(e.uses), bad_col, 10))
 		col.add_child(top)
-		col.add_child(UI.wrap("\"%s\"" % str(e.label).replace("{subject}", "..."), 12, text_col))
-		col.add_child(UI.wrap("+ %s" % str(e.strength), 11, good_col))
-		col.add_child(UI.wrap("- %s" % str(e.weakness), 11, bad_col))
+		col.add_child(UI.wrap("\"%s\"" % str(e.label).replace("{subject}", "..."), 13, text_col))
+		col.add_child(UI.wrap("Careful: %s" % str(e.weakness), 11, bad_col))
 		c.add_child(col)
+		c.tooltip_text = "Good: %s\nBad: %s" % [str(e.strength), str(e.weakness)]
 		c.pressed.connect(_pick_excuse.bind(str(e.id)))
 		grid.add_child(c)
+	if hidden > 0:
+		add_child(UI.button("%d more stories..." % hidden, func():
+			_all = true
+			_build()
+		, "os_ghost" if light else "ghost", 13))
 
 
 func _pick(i: int) -> void:
@@ -128,6 +149,7 @@ func _pick(i: int) -> void:
 		return
 	if bool(c.get("excuse", false)):
 		_picking = i
+		_all = false
 		_build()
 		picking_changed.emit(true)
 		return

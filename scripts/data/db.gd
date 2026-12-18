@@ -8,7 +8,7 @@ const ROOT := "res://resources"
 const KINDS := {
 	"npcs": "npcs", "claims": "deception", "gadgets": "gadgets", "combos": "gadgets/combos",
 	"events": "events", "dialogues": "dialogue", "tasks": "tasks", "difficulties": "balancing", "texts": "text",
-	"foods": "food",
+	"foods": "food", "characters": "characters",
 }
 
 static var npcs: Dictionary = {}
@@ -21,6 +21,7 @@ static var tasks: Dictionary = {}
 static var difficulties: Dictionary = {}
 static var texts: Dictionary = {}
 static var foods: Dictionary = {}
+static var characters: Dictionary = {}
 static var errors: Array = []
 static var _loaded := false
 
@@ -40,6 +41,7 @@ static func load_all(force: bool = false) -> void:
 	difficulties = _load("difficulties")
 	texts = _load("texts")
 	foods = _load("foods")
+	characters = _load("characters")
 
 
 static func _load(kind: String) -> Dictionary:
@@ -68,6 +70,13 @@ static func lines(key: String) -> Array:
 		if bank.lines.has(key):
 			return bank.lines[key]
 	return []
+
+
+static func character_order() -> Array:
+	## Character ids in the order the picker shows them.
+	var ids: Array = characters.keys()
+	ids.sort_custom(func(a, b): return int(characters[a].order) < int(characters[b].order))
+	return ids
 
 
 static func gadget_order() -> Array:

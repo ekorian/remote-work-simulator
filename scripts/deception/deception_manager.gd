@@ -181,6 +181,10 @@ func chance(base: float, tags: Array = [], listener: String = "") -> float:
 		c += minf(float(Game.home.decor), 4.0)          # a desk with a trophy on it looks employed
 	if "favor" in tags:
 		c += float(Game.economy.favors) * 6.0
+	# Who you are, and the state you are in. A lie told out loud and one
+	# typed into a chat are different skills.
+	c += Game.factor("bluff")
+	c += Game.factor("call_bluff") if ("video" in tags or "phone" in tags) else Game.factor("chat_bluff")
 	return clampf(c, 5.0, 95.0)
 
 
@@ -253,7 +257,7 @@ func conflict_with(type: String, listener: String) -> Claim:
 
 func claim_chance(type: String, context: String, listener: String) -> float:
 	var d := def(type)
-	var tags: Array = ["video"] if context == "video" else []
+	var tags: Array = ["video"] if context == "video" else (["phone"] if context == "phone" else [])
 	var c := chance(float(d.base), tags, listener)
 	c -= float(d.reuse_penalty) * float(uses(type))
 	for ev in evidence_for(type):

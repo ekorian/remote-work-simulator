@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CharacterDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/character_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "manager"
+display_name = "The Manager"
+tagline = "Has never managed anything. Sounds like he has"
+blurb = "Slim, thin beard, thin black hair, a cigarette that is part of his face. People assume he is in charge."
+order = 1
+look = {"name": "The Manager", "skin": 2, "hair": 7, "hair_color": 0, "shirt": 7, "pants": 1, "accessory": 0, "height": 0.97, "build": 0.45, "beard": 1, "cig": true}
+habits = ["smoke"]
+traits = {"bluff": 8.0, "ill_decay": 0.8, "walk_cost": 1.25}
+perks = ["Sounds like management: +8% on every lie and bluff.", "Looks busy standing still: Illusion fades 20% slower."]
+flaws = ["Smoker's lungs: walking costs 25% more energy.", "Needs nicotine: keep the Smoke bar up."]
+kit = ["cig_pack"]
+story = ["Everybody calls him The Manager. Nobody can say of what.", "He talked his way into SynerCorp in nine minutes, six of them on mute.", "His plan for the week fits on a cigarette paper: look important, do nothing."]
+voice = "manager"

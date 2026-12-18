@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CharacterDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/character_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cockpit"
+display_name = "Cockpit"
+tagline = "Permanently at cruising altitude"
+blurb = "Tall, lean, hair to his jaw, eyes the colour of a brake light. Nothing reaches him, including deadlines."
+order = 3
+look = {"name": "Cockpit", "skin": 0, "hair": 8, "hair_color": 1, "shirt": 2, "pants": 3, "accessory": 0, "height": 1.1, "build": 0.7, "red_eyes": true, "cig": true}
+habits = ["smoke", "weed"]
+traits = {"leisure": 1.35, "desk_drain": 0.6, "stomach": 1.2, "ill_decay": 1.25, "window": 0.85}
+perks = ["Relaxes like a professional: leisure heals 35% more.", "Nothing gets to him: the desk drains 40% less Health."]
+flaws = ["Looks exactly as busy as he is: Illusion fades 25% faster.", "Slow on the uptake: 15% less time to answer anything.", "Two habits: keep the Smoke bar and the Weed bar up."]
+kit = ["cig_pack", "joint"]
+story = ["Cockpit got his name on a flight nobody else remembers taking.", "He answered the SynerCorp job advert by accident and has been employed for a month.", "He is fairly sure it is Monday."]
+voice = "cockpit"

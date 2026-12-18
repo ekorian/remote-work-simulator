@@ -1,28 +1,38 @@
 class_name Desktop
 extends Control
 ## SynerOS — the fictional corporate desktop shown full-screen at the work
-## computer. Hosts SynerTeams, SynerTasks, SynerCalendar, SynerMail and
-## ShadowIT (your own, less official, gadget control panel).
+## computer. It opens on Today: everything that is waiting for you, with the
+## answers under it, and the two or three things that make you look busy.
+## The full apps are behind it for when you want them: Chat (SynerTeams),
+## Tickets (SynerTasks), Meetings (SynerCalendar), Mail and Gadgets (ShadowIT:
+## your own, less official, control panel). Mail and Gadgets only appear in
+## the sidebar once there is something in them.
 
 signal closed()
 signal join_requested(meeting_id: String)
 
 const APPS := [
-	{"id": "teams", "name": "SynerTeams", "icon": "chat"},
-	{"id": "tasks", "name": "SynerTasks", "icon": "task"},
-	{"id": "cal", "name": "SynerCalendar", "icon": "cal"},
-	{"id": "mail", "name": "SynerMail", "icon": "mail"},
-	{"id": "shadow", "name": "ShadowIT", "icon": "gear"},
+	{"id": "today", "name": "Today", "label": "Today", "icon": "spark"},
+	{"id": "teams", "name": "SynerTeams", "label": "Chat", "icon": "chat"},
+	{"id": "tasks", "name": "SynerTasks", "label": "Tickets", "icon": "task"},
+	{"id": "cal", "name": "SynerCalendar", "label": "Meetings", "icon": "cal"},
+	{"id": "mail", "name": "SynerMail", "label": "Mail", "icon": "mail"},
+	{"id": "shadow", "name": "ShadowIT", "label": "Gadgets", "icon": "gear"},
 ]
+const TODAY_PROMPTS := 3           ## messages shown with their answers on Today; the rest are a line each
+const TODAY_TICKETS := 4
 
-var app := "teams"
+var app := "today"
+var front := ""                    ## prompt id to show first on Today (the one you clicked)
 var thread := ""
 var task_id := ""
 var mail_id := ""
 var excuse_for := ""               ## meeting id whose excuse picker is open
 var block_for := ""                ## ticket id whose "it's blocked" picker is open
+var more_for := ""                 ## ticket id whose full list of ways out is showing
 var _content: Control
 var _side_buttons: Dictionary = {}
+var _side_slots: Dictionary = {}   ## app id -> the sidebar entry, hidden until the app has something in it
 var _badges: Dictionary = {}
 var _status: Label
 var _status_dot: Panel
@@ -85,7 +95,7 @@ func _ready() -> void:
 		var ic := UI.icon(str(a.icon), 26, Color.WHITE)
 		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		col.add_child(ic)
-		var nm := UI.label(str(a.name).replace("Syner", ""), 10, Color("c8d2f0"), true)
+		var nm := UI.label(str(a.label), 10, Color("c8d2f0"), true)
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		col.add_child(nm)
 		b.add_child(col)
@@ -100,6 +110,7 @@ func _ready() -> void:
 		holder.add_child(badge)
 		sv.add_child(holder)
 		_side_buttons[a.id] = b
+		_side_slots[a.id] = holder
 		_badges[a.id] = badge
 	sv.add_child(UI.spacer())
 	var off := UI.button("Log off", close, "os_danger", 12)
@@ -168,13 +179,8 @@ func _mark() -> void:
 func open(which: String = "") -> void:
 	if not Game.comms.threads.has(thread):
 		thread = Game.npcs.boss_id()
-	if which != "":
-		app = which
-	elif not Game.comms.ringing().is_empty():
-		app = "cal"
-	elif not Game.comms.pending("chat").is_empty():
-		app = "teams"
-		thread = str(Game.comms.pending("chat")[0].thread)
+	app = which if which != "" else "today"
+	front = ""
 	visible = true
 	modulate.a = 0.0
 	create_tween().tween_property(self, "modulate:a", 1.0, 0.18)
@@ -200,11 +206,13 @@ func open_prompt(pid: String) -> void:
 	var p := Game.comms.prompt(pid)
 	if p.is_empty():
 		return
+	# Today shows it with its answers. The other apps are pointed at it too,
+	# in case you go looking there.
+	app = "today"
+	front = pid
 	if str(p.kind) == "mail":
-		app = "mail"
 		mail_id = str(p.mail)
 	else:
-		app = "teams"
 		thread = str(p.thread)
 	_dirty = true
 
@@ -271,6 +279,10 @@ func _rebuild() -> void:
 		b.add_theme_stylebox_override("panel", UI.sb(Color(1, 1, 1, 0.16 if on else 0.0), 10, 0, Color.TRANSPARENT, 6, 6))
 		if a.id == app:
 			_title.text = str(a.name)
+	# Mail and Gadgets turn up when there is something in them: one thing less to wonder about on Monday.
+	(_side_slots["mail"] as Control).visible = not Game.comms.mails.is_empty() or app == "mail"
+	(_side_slots["shadow"] as Control).visible = shadow_unlocked() or app == "shadow"
+	_set_badge("today", Game.comms.pending().size(), 0)
 	_set_badge("teams", Game.comms.pending("chat").size(), Game.comms.unread_total())
 	_set_badge("mail", Game.comms.pending("mail").size(), Game.comms.unread_mail())
 	_set_badge("tasks", 0, Game.work.open_tasks().size())
@@ -294,6 +306,8 @@ func _rebuild() -> void:
 		_content.add_child(c)
 		return
 	match app:
+		"today":
+			_build_today()
 		"teams":
 			_build_teams()
 		"tasks":
@@ -306,6 +320,16 @@ func _rebuild() -> void:
 			_build_shadow()
 	if _scroll_bottom != null:
 		_to_bottom.call_deferred(_scroll_bottom)
+
+
+func shadow_unlocked() -> bool:
+	## The Gadgets app is worth showing: you own one, or you have a story on record.
+	if not Game.deception.claims.is_empty() or int(Game.time.day) >= 1:
+		return true
+	for id in Db.gadgets:
+		if Game.automation.owns(id):
+			return true
+	return false
 
 
 func _to_bottom(sc: ScrollContainer) -> void:
@@ -364,6 +388,218 @@ func _build_offline() -> void:
 	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(d)
 	_content.add_child(c)
+
+
+# ---------------------------------------------------------------------------
+# Today: what is waiting, and how to look busy
+# ---------------------------------------------------------------------------
+
+func _build_today() -> void:
+	var split := UI.hbox(14)
+	_content.add_child(split)
+	# --- Left: who is waiting, with the answers under each ---
+	var left := UI.vbox(10)
+	var lsc := UI.scroll(left)
+	split.add_child(lsc)
+	var waiting: Array = Game.comms.pending()
+	if front != "":
+		for p in waiting:
+			if str(p.id) == front:
+				waiting.erase(p)
+				waiting.push_front(p)
+				break
+	var head := UI.hbox(10)
+	head.add_child(UI.title("%s." % Game.time.day_name(), 26, UI.OS_TEXT))
+	var sum := "Nobody is waiting on you." if waiting.is_empty() else ("One person is waiting on you." if waiting.size() == 1 else "%d people are waiting on you." % waiting.size())
+	var sl := UI.label(sum, 15, UI.OS_DIM if waiting.is_empty() else Color("b3243a"), true)
+	sl.size_flags_vertical = Control.SIZE_SHRINK_END
+	head.add_child(sl)
+	left.add_child(head)
+	var meet := _today_meeting()
+	if meet != null:
+		left.add_child(meet)
+	for i in mini(waiting.size(), TODAY_PROMPTS):
+		left.add_child(_today_prompt(waiting[i], i == 0))
+	for i in range(TODAY_PROMPTS, waiting.size()):
+		var p: Dictionary = waiting[i]
+		var more := UI.Clicky.new()
+		more.setup(UI.OS_PANEL, UI.OS_LINE, 1, true, 8)
+		var mh := UI.hbox(8)
+		mh.add_child(UI.avatar(str(p.from), 24))
+		var ml := UI.label("%s: %s" % [Game.npcs.first_name(str(p.from)), str(p.text)], 13, UI.OS_TEXT)
+		ml.clip_text = true
+		ml.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mh.add_child(ml)
+		mh.add_child(UI.label("%d min" % maxi(0, int(p.due) - Game.time.now()), 12, UI.OS_DIM, true))
+		more.add_child(mh)
+		var pid := str(p.id)
+		more.pressed.connect(func():
+			front = pid
+			_dirty = true
+		)
+		left.add_child(more)
+	if waiting.is_empty():
+		var calm := _card(22)
+		var cv := UI.vbox(6)
+		calm.add_child(cv)
+		cv.add_child(_h("Nothing needs an answer.", 18))
+		cv.add_child(_dimtext("Do not start conversations. That is how work happens. Make sure you look busy (on the right), then press Esc and go and enjoy your salary.", 14))
+		left.add_child(calm)
+	# --- Right: tickets, and looking busy ---
+	var right := UI.vbox(10)
+	right.custom_minimum_size = Vector2(400, 0)
+	right.size_flags_horizontal = Control.SIZE_SHRINK_END
+	lsc.size_flags_stretch_ratio = 1.0
+	split.add_child(right)
+	var tc := _card(14)
+	right.add_child(tc)
+	var tv := UI.vbox(8)
+	tc.add_child(tv)
+	var th := UI.hbox(8)
+	th.add_child(_h("Your tickets", 17))
+	th.add_child(UI.spacer())
+	th.add_child(UI.button("All tickets", func(): open_app("tasks"), "os_ghost", 12))
+	tv.add_child(th)
+	var boss := Game.npcs.boss_name()
+	tv.add_child(_dimtext("%s only sees the bar. Fill it and the ticket closes by itself. Nothing has to exist." % boss, 12))
+	var open_list: Array = Game.work.open_tasks()
+	open_list.sort_custom(func(a, b): return int(a.due) < int(b.due))
+	if open_list.is_empty():
+		tv.add_child(_dimtext("No tickets. A beautiful, empty board.", 13))
+	for i in mini(open_list.size(), TODAY_TICKETS):
+		tv.add_child(_today_ticket(open_list[i]))
+	if open_list.size() > TODAY_TICKETS:
+		tv.add_child(_dimtext("+ %d more in Tickets" % (open_list.size() - TODAY_TICKETS), 12))
+	var bc := _card(14)
+	right.add_child(bc)
+	var bv := UI.vbox(7)
+	bc.add_child(bv)
+	bv.add_child(_h("Look busy", 17))
+	var sent := Game.work.report_sent()
+	bv.add_child(_action_button("Send today's status report (fake)" if not sent else "Today's status report is sent", "fake_report", "A big lift to your Productivity Illusion. Once a day.", func(): Game.work.fake_report(false), not sent, "Already sent today."))
+	bv.add_child(_action_button("React to the team channel with an emoji", "react", "A little Illusion, for almost nothing.", func(): Game.comms.react("team"), Game.comms.can_react("team"), "Nothing new to react to."))
+	right.add_child(UI.spacer())
+	right.add_child(_dimtext("Esc leaves the desk. Messages find you on your phone (Tab) as long as it is in your pocket.", 12))
+
+
+func _today_meeting() -> Control:
+	## The next meeting, if it is close enough to matter, with the ways out of it.
+	var m := Game.comms.ringing()
+	if not m.is_empty():
+		return null                 # the banner at the top is already ringing
+	m = Game.comms.next_meeting()
+	if m.is_empty():
+		return null
+	var mins := int(m.start) - int(Game.time.minute)
+	if mins > 45:
+		return null
+	var p := UI.panel(Color("eef1f8"), 10, 12, 1, UI.OS_LINE)
+	var h := UI.hbox(10)
+	p.add_child(h)
+	h.add_child(UI.icon("cal", 22, Color("3b5bdb")))
+	var col := UI.vbox(1)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# Long titles are cut short rather than pushing the tickets off the screen.
+	var mt := UI.label("%s  -  %s" % [Cfg.fmt_time(float(m.start)), str(m.title)], 15, UI.OS_TEXT, true)
+	mt.clip_text = true
+	mt.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	col.add_child(mt)
+	col.add_child(UI.wrap("In %d min. It rings here and on your phone. %s" % [maxi(0, mins), "It cannot be avoided." if bool(m.get("no_dodge", false)) else "Sit through it, or get out of it."], 12, UI.OS_DIM))
+	h.add_child(col)
+	_meeting_buttons(h, m)
+	return p
+
+
+func _today_prompt(p: Dictionary, keys: bool) -> Control:
+	## One message with its answers: everything needed to deal with it.
+	var who: String = str(p.from)
+	var c := _card(14)
+	var v := UI.vbox(9)
+	c.add_child(v)
+	var h := UI.hbox(10)
+	v.add_child(h)
+	h.add_child(UI.avatar(who, 36))
+	var col := UI.vbox(1)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var top := UI.hbox(8)
+	top.add_child(UI.label(Game.npcs.display_name(who), 15, UI.OS_TEXT, true))
+	var role := UI.label("%s%s" % [Game.npcs.role(who), "  -  by mail" if str(p.kind) == "mail" else ""], 12, UI.OS_DIM)
+	role.clip_text = true
+	role.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	role.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(role)
+	col.add_child(top)
+	col.add_child(UI.wrap(str(p.text), 15, UI.OS_TEXT))
+	h.add_child(col)
+	var trow := UI.hbox(10)
+	var timer := _timer_row(int(p.due), int(p.window))
+	timer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	trow.add_child(timer)
+	if str(p.kind) != "mail" and not bool(p.stalled):
+		var pid0 := str(p.id)
+		var sb := UI.button("\"On it!\"  (more time)", func(): Game.comms.stall(pid0), "os_ghost", 12)
+		sb.tooltip_text = "DECEPTION. Buys extra time, once. Costs 2 energy."
+		trow.add_child(sb)
+	v.add_child(trow)
+	var cl := ChoiceList.new()
+	cl.light = true
+	cl.hotkeys = keys
+	cl.picker_height = 300.0
+	v.add_child(cl)
+	cl.show_choices(Game.comms.choices_of(p), "chat", who)
+	var pid := str(p.id)
+	cl.chosen.connect(func(i: int, ex: String):
+		Game.comms.answer(pid, i, ex, "desk")
+	)
+	return c
+
+
+func _today_ticket(t: Dictionary) -> Control:
+	var id: String = str(t.id)
+	var p := UI.panel(UI.OS_SOFT, 8, 10, 1, UI.OS_LINE)
+	var v := UI.vbox(5)
+	p.add_child(v)
+	var top := UI.hbox(6)
+	top.add_child(UI.label(str(t.key), 12, UI.OS_DIM, true))
+	top.add_child(_status_pill(t))
+	top.add_child(UI.spacer())
+	var soon := int(t.due) - Game.time.now() < 90
+	top.add_child(UI.label("due %s" % Game.work.due_text(int(t.due)), 11, Color("b3243a") if soon else UI.OS_DIM, true))
+	v.add_child(top)
+	var tl := UI.label(str(t.title), 13, UI.OS_TEXT, true)
+	tl.clip_text = true
+	tl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	v.add_child(tl)
+	var bar_row := UI.hbox(8)
+	var pb := UI.bar(Color("2f9e5b"), 9)
+	pb.value = float(t.fake)
+	pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar_row.add_child(pb)
+	bar_row.add_child(UI.label("looks %d%% done" % int(t.fake), 11, UI.OS_DIM, true))
+	v.add_child(bar_row)
+	var row := UI.hbox(6)
+	var done := Game.work.task_looks_done(t) or str(t.by) != ""
+	var cost := int(ceil(Game.work.energy_cost("fake_update")))
+	var fb := UI.button("Post a fake progress update", func():
+		Game.presence.touch()
+		Game.work.task_fake(id)
+		_dirty = true
+	, "os", 12)
+	fb.disabled = done or not bool(Game.work.can("fake_update").ok)
+	fb.tooltip_text = "FAKE WORK. -%d energy. The bar goes up by a quarter or so; nothing gets built. Three on one ticket and %s asks for a demo." % [cost, Game.npcs.boss_name()]
+	if str(t.by) != "":
+		fb.text = "Somebody else is doing it"
+	elif Game.work.task_looks_done(t):
+		fb.text = "Looks done. Leave it"
+	row.add_child(fb)
+	var mb := UI.button("Other ways out", func():
+		task_id = id
+		open_app("tasks")
+	, "os_ghost", 12)
+	mb.tooltip_text = "Say it is blocked, bury it in paperwork, hand it to a colleague or a gadget. Or, if you must, do it."
+	row.add_child(mb)
+	v.add_child(row)
+	return p
 
 
 # ---------------------------------------------------------------------------
@@ -546,8 +782,12 @@ func _colleague_panel(id: String) -> Control:
 	gift.disabled = not s.can_gift() or not Game.economy.can_afford(price)
 	gift.tooltip_text = "SOCIAL. They like you a lot more and owe you one favour. One gift card per day." if s.can_gift() else "One gift card per day."
 	row.add_child(gift)
+	var locked: Array = []
 	for f in s.favours(id):
 		var view := s.favour_view(id, f)
+		if bool(view.get("locked", false)):
+			locked.append("%s (%s)" % [str(view.title), str(view.why)])
+			continue
 		if bool(view.passive):
 			var pp := UI.pill(("ON: " if bool(view.ok) else "") + str(view.title) + ("" if bool(view.ok) else "  -  " + str(view.why)), Color("1f8f4a") if bool(view.ok) else UI.OS_DIM, 10)
 			pp.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -561,6 +801,11 @@ func _colleague_panel(id: String) -> Control:
 		if not bool(view.ok):
 			fb.text = "%s  -  %s" % [str(view.title), str(view.why)]
 		row.add_child(fb)
+	if not locked.is_empty():
+		var lp := UI.pill("+%d once you are closer" % locked.size(), UI.OS_DIM, 10)
+		lp.mouse_filter = Control.MOUSE_FILTER_STOP
+		lp.tooltip_text = "\n".join(locked)
+		row.add_child(lp)
 	return wrap
 
 
@@ -753,6 +998,15 @@ func _build_tasks() -> void:
 		dv.add_child(_action_button("Tell %s it's blocked..." % boss, "excuse", "Pick a reason. It buys the ticket time, and goes on record: touching the ticket afterwards contradicts it.", func():
 			block_for = id
 		, str(sel.blocked) == "", "Already reported as blocked."))
+	if more_for != id:
+		dv.add_child(UI.button("More ways out: paperwork, colleagues, gadgets...", func():
+			more_for = id
+			_dirty = true
+		, "os_ghost", 13))
+		dv.add_child(UI.gap(1, 6))
+		dv.add_child(_h("The other way"))
+		dv.add_child(_action_button("Do the actual work (45 min session)", "work_task", "Real progress. %s would be thrilled. You would not." % boss, func(): Game.work.task_work(id), not Game.activities.busy(), "You're busy."))
+		return
 	dv.add_child(_action_button("Open a clarification request with another team", "clarify", "A paper trail: 'waiting for another team' will check out. Once per ticket.", func(): Game.work.task_clarify(id), not bool(sel.clarified), "Already open on this ticket."))
 	dv.add_child(_action_button("File a Form 27-B (Scope Change Request)", "change_request", "May bury the ticket in a steering committee forever. Either way the form backs up a 'process blocker'. One per day.", func(): Game.work.task_change_request(id), not Game.flag("cr_day_%d" % Game.time.day), "Today's form is already filed."))
 	var offered := 0

@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="DialogueDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/dialogue_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "red_eyes"
+beats = [
+  {
+    "who": "martin",
+    "no_excuse": true,
+    "text": "Before we start. {name}, are you all right? Your eyes are... very red.",
+    "choices": [
+      {
+        "t": "\"Allergies. The whole street has them.\"",
+        "a": "bluff",
+        "p": 62,
+        "ok": {"say": "Tell me about it. Linda's been sneezing since March."},
+        "ko": {"susp": 8, "say": "In December."}
+      },
+      {
+        "t": "\"Screen fatigue. I've been heads-down since six.\"",
+        "a": "jargon",
+        "p": 54,
+        "tags": ["jargon"],
+        "ok": {"ill": 4, "say": "That's commitment. Take a break after this. A short one."},
+        "ko": {"susp": 7, "say": "Your status went green at 9:04."}
+      },
+      {
+        "t": "Turn the camera off and blame the connection.",
+        "a": "blame",
+        "p": 50,
+        "ok": {"say": "We've lost {name}'s video. Carry on."},
+        "ko": {"susp": 6, "say": "The camera works. We can see the little light."}
+      }
+    ],
+    "silence": {"susp": 8, "say": "...OK. We'll come back to that."}
+  }
+]

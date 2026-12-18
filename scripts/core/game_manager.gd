@@ -11,7 +11,10 @@ signal day_started(day: int)
 signal workday_ended(report: Dictionary)
 signal run_ended(result: Dictionary)
 
-const SAVE_VERSION := 5
+const SAVE_VERSION := 6
+const DEFAULT_CHARACTER := "offermane"
+## Traits that are added up; every other trait is a multiplier.
+const FLAT_TRAITS := ["bluff", "call_bluff", "chat_bluff"]
 
 # --- Systems -----------------------------------------------------------------
 var time: TimeManager
@@ -20,6 +23,7 @@ var economy: EconomyManager
 var presence: Presence
 var activities: Activities
 var home: Home
+var needs: Needs
 var work: WorkSystem
 var comms: Comms
 var deception: DeceptionManager
@@ -55,6 +59,7 @@ func _init() -> void:
 	presence = _add("presence", Presence.new())
 	activities = _add("activities", Activities.new())
 	home = _add("home", Home.new())
+	needs = _add("needs", Needs.new())
 	npcs = _add("npcs", NPCManager.new())
 	social = _add("social", Social.new())
 	work = _add("work", WorkSystem.new())
@@ -141,6 +146,25 @@ func player_name() -> String:
 	return str(player.get("name", "Alex"))
 
 
+func character() -> Dictionary:
+	## Who you are playing: one of the authored characters, or your own
+	## (no traits, and whatever habits you gave them).
+	var id := str(player.get("character", ""))
+	if Db.characters.has(id):
+		return Db.characters[id]
+	return {"id": "", "name": player_name(), "habits": player.get("habits", []), "traits": {}, "kit": player.get("kit", []), "story": [], "voice": ""}
+
+
+func factor(key: String) -> float:
+	## A character trait together with whatever state you are in right now
+	## (drunk, high, craving). Flat traits add up; the rest multiply.
+	var flat := key in FLAT_TRAITS
+	var own := float(character().get("traits", {}).get(key, 0.0 if flat else 1.0))
+	if not active:
+		return own
+	return own + needs.mod(key) if flat else own * needs.mod(key)
+
+
 # ---------------------------------------------------------------------------
 # Save / load
 # ---------------------------------------------------------------------------
@@ -206,6 +230,7 @@ func _blank_stats() -> Dictionary:
 		"calls_taken": 0, "calls_dodged": 0, "colleagues_ignored": 0, "snitched": 0,
 		"favours_called": 0, "small_talk": 0, "gifts": 0, "tipoffs": 0, "tasks_lost": 0,
 		"junk_eaten": 0, "bites": 0, "binned": 0, "bought": 0, "outside_min": 0, "spotted": 0,
+		"smoked": 0, "drunk": 0, "toked": 0,
 	}
 
 

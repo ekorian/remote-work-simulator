@@ -61,7 +61,7 @@ static func controls_panel() -> Control:
 	for row in [
 		["Mouse", "Look around"], ["W A S D / arrows", "Walk"], ["Shift", "Hurry (costs more Energy)"],
 		["E  or  left click", "Use what the crosshair is on / pick it up / stop an activity"],
-		["Left click", "Eat, drink or use what you are holding"], ["Right click", "Put it down where you are looking"], ["Q", "Throw it"],
+		["Left click", "Eat, drink, smoke or use what you are holding"], ["Right click", "Put it down where you are looking"], ["Q", "Throw it"],
 		["R", "Pocket what you are holding / take the next thing out"], ["1 - 8  or  wheel", "Take something out of a pocket"],
 		["1 - 9", "Pick an option or an answer (when a list is open)"], ["Tab", "Phone: answer chats and calls from anywhere"],
 		["Alt (hold)", "Free the mouse pointer"], ["Esc", "Leave the desk / close / pause"],
@@ -80,7 +80,9 @@ static func how_to_panel() -> Control:
 		["spark", UI.BLUE, "Productivity Illusion", "How busy you LOOK. Feed it with fake updates, fake reports and emoji. High Illusion makes Suspicion fade."],
 		["moon", UI.TEAL, "Paid slacking", "Surviving is a pass. Your grade is the hours you spent on the sofa, the console and the bed between 09:00 and 17:00."],
 		["bolt", UI.GREEN, "Junk food", "It turns up around the flat every morning. Pick it up, carry it about, eat it a bite at a time for Energy. You can only eat so much at once, and the wrappers belong in a bin."],
-		["coin", UI.ACCENT, "The town", "Your front door opens onto a street: three shops, a coffee cart, a park. Buy things by looking at them. While you are out your status says Away, and a colleague who sees you during work hours may tell your manager. Lunch and evenings are safe."],
+		["coin", UI.ACCENT, "The town", "Your front door opens onto a street: three shops, a Tabac next door, a coffee cart, a park. Buy things by looking at them. While you are out your status says Away, and a colleague who sees you during work hours may tell your manager. Lunch and evenings are safe."],
+		["smoke", Color("c9c2b0"), "Habits", "Some characters smoke, drink or both. Each habit is a bar that falls all day. Low: lies land worse, leisure does less and Energy leaks. Empty: it costs Health. Cigarettes, beer and the rest come from your pockets, the fridge and the Tabac. Anybody can have one; too much drink and it shows."],
+		["task", UI.TEAL, "What now", "The line under your stats always says the most useful thing to do, and a yellow point hangs over where to do it. Turn it off with Contextual tips in Settings."],
 	]:
 		var h := UI.hbox(10)
 		h.add_child(UI.icon(str(row[0]), 26, row[1]))
