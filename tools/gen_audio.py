@@ -505,6 +505,7 @@ VOICES = {
     "nass": {"f0": 188, "syl": 0.095, "range": 0.44, "gap": 0.035, "tract": 1.14, "nasal": 1.7, "fall": -0.12, "count": (3, 5)},
     "cockpit": {"f0": 102, "syl": 0.23, "range": 0.1, "gap": 0.22, "tract": 0.95, "breath": 0.2, "fall": 0.18, "count": (2, 4)},
     "moritz": {"f0": 140, "syl": 0.1, "range": 0.14, "gap": 0.05, "tract": 1.02, "cons": 1.7, "count": (3, 5)},
+    "bro": {"f0": 134, "syl": 0.078, "range": 0.42, "gap": 0.02, "tract": 1.0, "fall": -0.22, "diph": 0.4, "count": (5, 7)},
 }
 
 
@@ -606,6 +607,10 @@ def props():
     puff += at(drag, 0.1, 1.3)
     puff += at(out_breath, 0.55, 1.3)
     save("puff", puff, 0.4)
+    # One nostril, with conviction.
+    sniff = band(hiss(0.26), 900, 5200, 2) * env(int(SR * 0.26), 0.02, 0.16, 2.0)
+    sniff *= 0.6 + 0.4 * np.sin(2 * np.pi * 31 * t(0.26)) ** 2
+    save("sniff", sniff, 0.4)
 
 
 if __name__ == "__main__":

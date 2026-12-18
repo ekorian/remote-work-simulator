@@ -50,6 +50,15 @@ func run_as(character: String, difficulty: String = "survivor", seed_v: int = 1)
 	Game.comms.prompts.clear()
 
 
+func run_with(habits: Array, kit: Array, seed_v: int = 1) -> void:
+	## A fresh quiet run as nobody in particular, with these habits and this in their pockets.
+	Game.time.manual = true
+	Game.new_run("survivor", {"name": "Tester", "habits": habits, "kit": kit}, false, seed_v)
+	Game.time.timers.clear()
+	Game.comms.meetings.clear()
+	Game.comms.prompts.clear()
+
+
 func at_work(minute: int = 600) -> void:
 	## Jump the clock to a minute of the current day without simulating.
 	Game.time.minute = float(minute)

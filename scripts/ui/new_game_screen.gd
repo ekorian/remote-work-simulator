@@ -8,7 +8,7 @@ signal back()
 signal look_changed(look: Dictionary)
 
 const CUSTOM := "custom"
-const HABIT_KIT := {"smoke": ["cig_pack"], "drink": ["beer_can", "beer_can"], "weed": ["joint"]}
+const HABIT_KIT := {"smoke": ["cig_pack"], "drink": ["beer_can", "beer_can"], "weed": ["joint"], "coke": ["coke_bag"]}
 
 var diff := "survivor"
 var who := GameManager.DEFAULT_CHARACTER        ## character id, or CUSTOM
@@ -43,24 +43,23 @@ func _ready() -> void:
 	# Difficulty
 	var dp := PanelContainer.new()
 	dp.add_theme_stylebox_override("panel", UI.shadowed(UI.sb(Color(UI.PANEL, 0.96), 18, 0, Color.TRANSPARENT, 20, 18), 24, 0.4))
-	dp.custom_minimum_size = Vector2(520, 0)
+	dp.custom_minimum_size = Vector2(390, 0)
 	root.add_child(dp)
 	var dv := UI.vbox(9)
 	dp.add_child(dv)
 	dv.add_child(UI.title("Choose your work ethic", 28))
+	# Just the names. What each one means is on the "?" (hover it, or the card).
 	for id in Cfg.DIFF_ORDER:
 		var d: Dictionary = Db.difficulties[id]
 		var c := UI.Clicky.new()
 		c.setup(UI.PANEL2, UI.LINE, 2, false, 12)
-		var v := UI.vbox(3)
 		var h := UI.hbox(8)
-		h.add_child(UI.title(str(d.name), 20, d.color))
-		h.add_child(UI.pill(str(d.tag), d.color, 10, true))
-		h.add_child(UI.spacer())
-		h.add_child(UI.label("score x%.1f" % float(d.score), 12, UI.DIM, true))
-		v.add_child(h)
-		v.add_child(UI.wrap(str(d.desc), 13, UI.DIM))
-		c.add_child(v)
+		var nm := UI.title(str(d.name), 20, d.color)
+		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(nm)
+		h.add_child(UI.pill("?", UI.DIM, 13))
+		c.add_child(h)
+		c.tooltip_text = diff_tip(d)
 		c.pressed.connect(_pick_diff.bind(str(id)))
 		dv.add_child(c)
 		_cards[id] = c
@@ -120,9 +119,26 @@ func _ready() -> void:
 	cv.add_child(go)
 
 
+static func diff_tip(d: Dictionary) -> String:
+	## What a difficulty means, for its tooltip: tag and score, then the
+	## description broken into lines (tooltips do not wrap by themselves).
+	var lines: Array = ["%s  -  score x%.1f" % [str(d.tag), float(d.score)]]
+	var line := ""
+	for word in str(d.desc).split(" "):
+		if line != "" and line.length() + word.length() + 1 > 52:
+			lines.append(line)
+			line = ""
+		line += ("" if line == "" else " ") + word
+	if line != "":
+		lines.append(line)
+	return "\n".join(lines)
+
+
 static func habit_text(habits: Array) -> String:
-	## "Smokes", "Drinks", "Smokes, weed" or "No habits".
-	var words := {"smoke": "smokes", "drink": "drinks", "weed": "weed"}
+	## "Smokes", "Drinks", "Smokes, weed", "3 habits" or "No habits".
+	var words := {"smoke": "smokes", "drink": "drinks", "weed": "weed", "coke": "coke"}
+	if habits.size() > 2:
+		return "%d habits" % habits.size()
 	var parts: Array = []
 	for h in habits:
 		parts.append(str(words.get(str(h), h)))
@@ -185,7 +201,7 @@ func _build_sheet(def: Dictionary) -> void:
 		_detail.add_child(_point("-", str(line), UI.RED))
 	if not def.habits.is_empty():
 		_detail.add_child(UI.gap(1, 2))
-		_detail.add_child(UI.wrap("Habits fall all day. Let one run low and lies land worse and you cannot relax; let it run out and it costs Health. The Tabac next door sells what you need.", 12, UI.DIM))
+		_detail.add_child(UI.wrap("Habits fall all day. Let one run low and lies land worse and you cannot relax; let it run out and it costs Health. The Tabac next door sells most of it.", 12, UI.DIM))
 
 
 func _point(mark: String, text: String, col: Color) -> Control:

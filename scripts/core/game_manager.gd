@@ -230,7 +230,7 @@ func _blank_stats() -> Dictionary:
 		"calls_taken": 0, "calls_dodged": 0, "colleagues_ignored": 0, "snitched": 0,
 		"favours_called": 0, "small_talk": 0, "gifts": 0, "tipoffs": 0, "tasks_lost": 0,
 		"junk_eaten": 0, "bites": 0, "binned": 0, "bought": 0, "outside_min": 0, "spotted": 0,
-		"smoked": 0, "drunk": 0, "toked": 0,
+		"smoked": 0, "drunk": 0, "toked": 0, "snorted": 0,
 	}
 
 

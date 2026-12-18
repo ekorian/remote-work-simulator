@@ -8,10 +8,10 @@ extends DataDef
 @export_multiline var blurb := ""      ## who they are, in two sentences
 @export var order := 0                 ## position in the picker
 @export var look: Dictionary = {}      ## appearance for the 3D character (see Character)
-@export var habits: Array = []         ## smoke | drink | weed: bars they must keep up
+@export var habits: Array = []         ## smoke | drink | weed | coke: bars they must keep up
 ## Multipliers and flat bonuses read with Game.factor(key): speed, walk_cost,
 ## stomach, food, leisure, bluff, call_bluff, chat_bluff, energy_cost, work_hp,
-## desk_drain, ill_decay, window, absent.
+## desk_drain, ill_decay, window, absent. `cash` is extra money on Monday.
 @export var traits: Dictionary = {}
 @export var perks: Array = []          ## what is good about them, as shown to the player
 @export var flaws: Array = []          ## and what is not

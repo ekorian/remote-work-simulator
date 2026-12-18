@@ -105,6 +105,10 @@ func _draw() -> void:
 				var tip := Vector2(0.5, 0.74) * s + Vector2.from_angle(-PI / 2.0 + a) * (0.62 - absf(a) * 0.2) * s
 				draw_line(Vector2(0.5, 0.74) * s, tip, c, w * 1.5, true)
 			draw_line(Vector2(0.5, 0.74) * s, Vector2(0.5, 0.96) * s, c, w, true)
+		"coke":
+			for i in 3:
+				draw_line(Vector2(0.16 + 0.24 * i, 0.82) * s, Vector2(0.4 + 0.24 * i, 0.3) * s, c, w * 1.6, true)
+			draw_rect(Rect2(Vector2(0.1, 0.1) * s, Vector2(0.34, 0.12) * s), Color(c, 0.6))
 		"moon":
 			draw_circle(Vector2(0.5, 0.5) * s, 0.4 * s, c)
 			draw_circle(Vector2(0.64, 0.4) * s, 0.32 * s, Color(0.08, 0.094, 0.1))

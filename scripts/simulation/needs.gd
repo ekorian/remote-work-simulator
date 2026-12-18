@@ -1,12 +1,12 @@
 class_name Needs
 extends GameSystem
-## Needs — the habits a character has to keep fed (smoke, drink, weed), and
-## what a cigarette, a beer or a joint does to anybody who has one.
+## Needs — the habits a character has to keep fed (smoke, drink, weed, coke),
+## and what a cigarette, a beer, a joint or a line does to anybody who has one.
 ##
 ## A habit is a bar from 0 to 100 that falls every minute you are awake.
 ## While it is low, lies land worse, you cannot relax properly and your
 ## energy leaks; once it is nearly empty your health goes too. Whatever fills it comes from the item itself
-## (FoodDef.smoke, .booze, .weed), so a new vice is a resource file.
+## (FoodDef.smoke, .booze, .weed, .coke), so a new vice is a resource file.
 
 signal changed()                   ## a bar crossed a line, or you got drunk, high or sober
 
@@ -25,6 +25,11 @@ const HABITS := {
 		"name": "Weed", "color": Color("7dbb86"), "decay": 0.16, "fix": "a joint",
 		"low": "You are coming down. Until you smoke something green, lies land worse, you cannot relax, and your energy leaks.",
 		"out": "You are stone cold sober. It is unbearable, and it is costing you Health.",
+	},
+	"coke": {
+		"name": "Coke", "color": Color("dfe6ee"), "decay": 0.24, "fix": "a line",
+		"low": "You are flagging, and you have opinions nobody has heard yet. Until you have a line, lies land worse, you cannot relax, and your energy leaks.",
+		"out": "You NEED a line. Your jaw is doing something by itself and it is costing you Health.",
 	},
 }
 const START := 72.0              ## where a bar stands on Monday morning
@@ -46,6 +51,9 @@ const PLASTERED := 4.2
 const TOLERANCE := 1.3           ## extra units a habitual drinker carries without showing it
 const HIGH_MAX := 180            ## minutes
 const SMOKE_HEALTH := 0.6        ## health a cigarette costs anybody
+const COKE_PER_MINUTE := 1.1     ## how far a minute's worth of buzz fills the Coke bar
+const BUZZ_MAX := 120            ## minutes
+const COMEDOWN := 9.0            ## energy it takes back when it wears off
 
 const STATES := {
 	"tipsy": {"name": "Tipsy", "desc": "Dutch courage: +5% on lies. Leisure does 10% more.", "good": true},
@@ -53,11 +61,13 @@ const STATES := {
 	"plastered": {"name": "Plastered", "desc": "-28% on lies, a third less time to answer, and it is costing you Health.", "good": false},
 	"high": {"name": "High", "desc": "Leisure and food do 20% more. -5% on lies and 15% less time to answer.", "good": true},
 	"baked": {"name": "High", "desc": "Your natural state. Leisure and food do 20% more.", "good": true},
+	"buzzing": {"name": "Buzzing", "desc": "+6% on lies, 12% faster, everything costs 15% less Energy. You cannot sit still: leisure does 15% less. It takes some Energy back when it ends.", "good": true},
 }
 
 var levels: Dictionary = {}      ## habit id -> 0..100, only for the habits this character has
 var drunk := 0.0                 ## units of alcohol in you
 var high := 0                    ## minutes of high left
+var buzz := 0                    ## minutes of cocaine left
 var _told: Dictionary = {}       ## habit id -> "low" | "out": the warning already given for this dip
 var _state := ""                 ## what states() last added up to (to notice a change)
 
@@ -73,6 +83,7 @@ func setup_run() -> void:
 			levels[str(h)] = START
 	drunk = 0.0
 	high = 0
+	buzz = 0
 	_told = {}
 	_state = ""
 	if has("weed"):
@@ -88,18 +99,20 @@ func new_day() -> void:
 		levels[h] = MORNING
 	drunk = 0.0
 	high = 60 if has("weed") else 0
+	buzz = 0
 	_told = {}
 	_note()
 
 
 func save_state() -> Dictionary:
-	return {"levels": levels, "drunk": drunk, "high": high, "told": _told}
+	return {"levels": levels, "drunk": drunk, "high": high, "buzz": buzz, "told": _told}
 
 
 func load_state(d: Dictionary) -> void:
 	levels = d.get("levels", {})
 	drunk = float(d.get("drunk", 0.0))
 	high = int(d.get("high", 0))
+	buzz = int(d.get("buzz", 0))
 	_told = d.get("told", {})
 	_state = _signature()
 
@@ -151,6 +164,10 @@ func is_high() -> bool:
 	return high > 0
 
 
+func is_buzzing() -> bool:
+	return buzz > 0
+
+
 func wobble() -> float:
 	## How much the room moves, for whoever draws it (0 = steady).
 	var w := 0.0
@@ -178,6 +195,8 @@ func states() -> Array:
 		list.append(STATES[ds])
 	if is_high():
 		list.append(STATES["baked" if has("weed") else "high"])
+	if is_buzzing():
+		list.append(STATES["buzzing"])
 	for h in levels:
 		var info: Dictionary = HABITS[h]
 		if out(str(h)):
@@ -194,12 +213,13 @@ func mod(key: String) -> float:
 	var stoned := is_high()
 	match key:
 		"bluff":
-			var v := 0.0
+			var wants: Array = []
 			for h in levels:
 				if out(str(h)):
-					v += OUT_BLUFF
+					wants.append(OUT_BLUFF)
 				elif low(str(h)):
-					v += LOW_BLUFF
+					wants.append(LOW_BLUFF)
+			var v := _stacked(wants)
 			match ds:
 				"tipsy":
 					v += 5.0
@@ -209,6 +229,8 @@ func mod(key: String) -> float:
 					v -= 28.0
 			if stoned and not has("weed"):
 				v -= 5.0
+			if is_buzzing():
+				v += 6.0
 			return v
 		"call_bluff", "chat_bluff":
 			return 0.0
@@ -216,7 +238,7 @@ func mod(key: String) -> float:
 			var rest := 1.0
 			for h in levels:
 				rest = minf(rest, OUT_LEISURE if out(str(h)) else (LOW_LEISURE if low(str(h)) else 1.0))
-			return rest * (1.2 if stoned else 1.0) * (1.1 if ds == "tipsy" else 1.0)
+			return rest * (1.2 if stoned else 1.0) * (1.1 if ds == "tipsy" else 1.0) * (0.85 if is_buzzing() else 1.0)
 		"food":
 			return 1.2 if stoned else 1.0
 		"window":
@@ -229,20 +251,37 @@ func mod(key: String) -> float:
 				w *= 0.67
 			return w
 		"speed":
+			var pace := 1.12 if is_buzzing() else 1.0
 			if ds == "plastered":
-				return 0.7
-			return 0.86 if ds == "drunk" else 1.0
+				return 0.7 * pace
+			return (0.86 if ds == "drunk" else 1.0) * pace
+		"energy_cost":
+			return 0.85 if is_buzzing() else 1.0
 	return 1.0
+
+
+func _stacked(costs: Array) -> float:
+	## Several things going wrong at once: the worst counts in full, every
+	## other one by half. Somebody with four habits is not four times as doomed.
+	if costs.is_empty():
+		return 0.0
+	costs.sort()                     # these are negative: the worst comes first
+	var total := float(costs[0])
+	for i in range(1, costs.size()):
+		total += float(costs[i]) * 0.5
+	return total
 
 
 # --- Taking things --------------------------------------------------------------
 
 func is_vice(def: Dictionary) -> bool:
-	return float(def.get("smoke", 0.0)) > 0.0 or float(def.get("booze", 0.0)) > 0.0 or float(def.get("weed", 0.0)) > 0.0
+	return float(def.get("smoke", 0.0)) > 0.0 or float(def.get("booze", 0.0)) > 0.0 or float(def.get("weed", 0.0)) > 0.0 or float(def.get("coke", 0.0)) > 0.0
 
 
 func verb(def: Dictionary) -> String:
-	## What you do with it: "Smoke", "Drink" or "Eat".
+	## What you do with it: "Smoke", "Snort", "Drink" or "Eat".
+	if float(def.get("coke", 0.0)) > 0.0:
+		return "Snort"
 	if float(def.get("smoke", 0.0)) > 0.0:
 		return "Smoke"
 	if float(def.get("booze", 0.0)) > 0.0 or str(def.get("group", "")) == "drink":
@@ -259,6 +298,8 @@ func feeds(def: Dictionary) -> Array:
 		out_list.append("drink")
 	if float(def.get("weed", 0.0)) > 0.0:
 		out_list.append("weed")
+	if float(def.get("coke", 0.0)) > 0.0:
+		out_list.append("coke")
 	return out_list
 
 
@@ -267,6 +308,7 @@ func take(def: Dictionary, share: float) -> void:
 	var smoke := float(def.get("smoke", 0.0)) * share
 	var booze := float(def.get("booze", 0.0)) * share
 	var weed := float(def.get("weed", 0.0)) * share
+	var coke := float(def.get("coke", 0.0)) * share
 	var label := str(def.get("display_name", ""))
 	if smoke > 0.0:
 		_fill("smoke", smoke)
@@ -280,6 +322,10 @@ func take(def: Dictionary, share: float) -> void:
 		_fill("weed", weed * WEED_PER_MINUTE)
 		high = mini(HIGH_MAX, high + int(round(weed)))
 		Game.bump("toked")
+	if coke > 0.0:
+		_fill("coke", coke * COKE_PER_MINUTE)
+		buzz = mini(BUZZ_MAX, buzz + int(round(coke)))
+		Game.bump("snorted")
 	_note()
 
 
@@ -300,20 +346,28 @@ func _on_minute() -> void:
 		drunk = maxf(0.0, drunk - SOBER_UP)
 	if high > 0:
 		high -= 1
+	if buzz > 0:
+		buzz -= 1
+		if buzz == 0:
+			Game.stats.add("energy", -COMEDOWN, "Comedown")
+			Bus.toast.emit("It has worn off. Everything you said in the last half hour comes back to you.", "warn")
 	if drunk_state() == "plastered":
 		Game.stats.add("health", -0.06, "Plastered")
 	var worst := ""
+	var wanting := 0
 	for h in levels:
 		var id := str(h)
 		var info: Dictionary = HABITS[id]
 		levels[id] = maxf(0.0, level(id) - float(info.decay))
 		if out(id):
 			worst = id if worst == "" else worst
-			Game.stats.add("energy", -LOW_ENERGY, "")
+			wanting += 1
 			_warn(id, "out", str(info.out), "bad")
 		elif low(id):
-			Game.stats.add("energy", -LOW_ENERGY, "")
+			wanting += 1
 			_warn(id, "low", str(info.low), "warn")
+	if wanting > 0:
+		Game.stats.add("energy", -LOW_ENERGY * (1.0 + 0.5 * float(wanting - 1)), "")
 	# Going without costs health once, however many things you are going without.
 	if worst != "":
 		Game.stats.add("health", -OUT_HEALTH, "Needs %s" % str(HABITS[worst].fix))
@@ -331,7 +385,7 @@ func _warn(habit: String, stage: String, text: String, kind: String) -> void:
 
 
 func _signature() -> String:
-	var parts: Array = [drunk_state(), "high" if is_high() else ""]
+	var parts: Array = [drunk_state(), "high" if is_high() else "", "buzz" if is_buzzing() else ""]
 	for h in levels:
 		parts.append("out" if out(str(h)) else ("low" if low(str(h)) else "ok"))
 	return ",".join(parts)

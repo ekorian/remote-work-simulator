@@ -60,7 +60,7 @@ system as a child node and exposes it as a typed member.
 | `Game.presence` | Presence | Online status; whether an absence is explained |
 | `Game.activities` | Activities | The timed activity in progress |
 | `Game.home` | Home | What each apartment object does; state of the flat |
-| `Game.needs` | Needs | Habit bars (smoke, drink, weed), how drunk and how high you are |
+| `Game.needs` | Needs | Habit bars (smoke, drink, weed, coke), how drunk, high and buzzing you are |
 | `Game.comms` | Comms | Threads, prompts, mail, calendar, meetings, live calls |
 | `Game.tutor` | Tutorial | The opening cards, the per-day checklist, one-off hints, and `advice()`: what to do now |
 
@@ -188,10 +188,12 @@ same number. Keys: `speed`, `walk_cost`, `stomach`, `food`, `leisure`, `bluff`,
 case in `Needs.mod`.
 
 `Needs` holds `levels` (one bar per habit the character has), `drunk` (units
-of alcohol) and `high` (minutes left). It decays them on the minute tick,
+of alcohol), `high` and `buzz` (minutes left). It decays them on the minute tick,
 applies the cost of a low or empty bar, and announces each dip once. What a
 cigarette or a beer does comes from the item: `Home.eat` hands the `FoodDef`
-to `Needs.take(def, share)`, which reads `smoke`, `booze` and `weed`. The
+to `Needs.take(def, share)`, which reads `smoke`, `booze`, `weed` and `coke`.
+`Home.supplier(habit)` says where the nearest open place selling a fix is,
+which is what the coach and the test bots ask. The
 action is `vice` rather than `eat`, so it is counted and taught separately.
 
 The rig (`Character`) reads optional look keys beyond the original six:
@@ -273,7 +275,7 @@ An `EventDef` says how it can happen:
   a choice outcome, a claim follow-up, a gadget failure.
 
 `conditions` keys: `habit` (true: only for characters with one; false: only
-without), `habit_low`, `drunk`, `high`, `day_min`, `day_max`, `from`, `to`, `flag`, `not_flag`,
+without), `has_habit` (a habit id), `habit_low`, `drunk`, `high`, `day_min`, `day_max`, `from`, `to`, `flag`, `not_flag`,
 `not_flags`, `owns`, `tier_min`/`tier_max` (`{npc: tier}`), `ability`,
 `susp_min/max`, `ill_min/max`, `absent_min`, `status`, `escalation_min`,
 `claim`, `open_task`, `urgent_task`, `faked_task`.
@@ -426,9 +428,10 @@ The rules stay in the simulation and know nothing of the street's shape:
 - **Somebody to play as:** add a `CharacterDef`. Give them a `look`, `traits`
   from the list under "Characters, traits and habits", `habits`, and a `kit`
   that includes something for each habit.
-- **Something to smoke or drink:** a `FoodDef` in group `smoke`, `booze` or
-  `weed` with a non-zero `smoke`, `booze` or `weed`, a model in `FoodKit`, and
-  a place on a shop's `extra` list.
+- **Something to smoke, drink or snort:** a `FoodDef` in group `smoke`,
+  `booze`, `weed` or `coke` with a non-zero value of the same name, a model in
+  `FoodKit`, and a place on a shop's `extra` list (add the shop to
+  `Home.SUPPLIERS` if it is a new one).
 - **A call:** an `EventDef` of kind `call` plus a `DialogueDef`. A schedule
   makes it part of someone's story; `pool = "weird"` makes it a strange call.
 - **An apartment object:** add it to `Home.THINGS`, give it options in

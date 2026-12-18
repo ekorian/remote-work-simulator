@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EventDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/event_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "dealer_tip"
+title = "Dealer tip"
+kind = "say"
+from = "dave"
+text = "And for the other thing: grey car, dark windows, parked outside the QuickStop from half ten. Fella standing at the back of it. You didn't hear it from me. You didn't hear it at all."
+conditions = {"has_habit": "coke"}
+once = true
+schedule = [{"day": 0, "at": 596}]

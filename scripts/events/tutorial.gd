@@ -74,7 +74,7 @@ const HINTS := {
 	"snitch": "A colleague you ignored just told your manager. In SynerTeams, each colleague's page shows how likely they are to do that.",
 	"friend": "You made a friend. Open their chat in SynerTeams: friends never tell on you, and you can ask them for favours.",
 	"casual_call": "A colleague is calling. These calls cost no Health and count as time off: pick up to make friends. Rejecting is safer than letting it ring out.",
-	"habit": "A habit is running low: see the bar under your stats. What you need may be in a pocket (press its number, then left click); the Tabac next door (turn right out of the front door) sells more.",
+	"habit": "A habit is running low: see the bar under your stats. What you need may be in a pocket (press its number, then left click); the What now line says where to get more.",
 }
 
 var on := false
@@ -143,8 +143,13 @@ func story() -> Array:
 		cards.append({"title": Game.player_name(), "lines": own})
 	cards.append({"title": "The job", "lines": BRIEF})
 	var rules: Array = RULES.duplicate()
+	var bars: Array = []
 	for h in Game.needs.levels:
-		rules.append("%s: your habit. Keep the bar up, or everything gets harder." % str(Needs.HABITS[h].name).to_upper())
+		bars.append(str(Needs.HABITS[h].name).to_upper())
+	if bars.size() == 1:
+		rules.append("%s: your habit. Keep the bar up, or everything gets harder." % str(bars[0]))
+	elif bars.size() > 1:
+		rules.append("%s: your habits. Keep the bars up, or everything gets harder." % ", ".join(bars))
 	cards.append({"title": "How it ends", "lines": rules})
 	return cards
 
@@ -210,9 +215,10 @@ func _need_advice(habit: String, urgent: bool) -> Dictionary:
 		slot += 1
 	if habit == "drink" and int(Game.home.things.get("beers", 0)) > 0:
 		return _say("You %s %s. There is beer in the fridge." % ["NEED" if urgent else "want", fix], "fridge", urgent)
-	if Game.home.shop_open("tabac"):
-		return _say("You %s %s and you have none. The Tabac is next door: turn right out of your front door." % ["NEED" if urgent else "want", fix], "tabac", urgent)
-	return _say("You %s %s, and the Tabac is shut. This is going to be a long night." % ["NEED" if urgent else "want", fix], "", urgent)
+	var from := Game.home.supplier(habit)
+	if not from.is_empty():
+		return _say("You %s %s and you have none. %s" % ["NEED" if urgent else "want", fix, str(Home.DIRECTIONS[str(from.shop)])], str(from.shop), urgent)
+	return _say("You %s %s, and nowhere that sells it is open. This is going to be a long night." % ["NEED" if urgent else "want", fix], "", urgent)
 
 
 func target() -> String:

@@ -36,6 +36,7 @@ const THINGS := {
 	"cart": {"name": "Coffee Cart", "room": "Town"},
 	"vending": {"name": "Vending Machine", "room": "Town"},
 	"tabac": {"name": "Corner Tabac", "room": "Town"},
+	"dealer": {"name": "A Guy You Know", "room": "Town"},
 	"news_box": {"name": "Newspaper Box", "room": "Town"},
 	"bench": {"name": "Park Bench", "room": "Town"},
 	"hoop": {"name": "Basketball Hoop", "room": "Town"},
@@ -107,6 +108,14 @@ const SHOPS := {
 	"cart": {"name": "Coffee Cart", "open": 450, "close": 990, "groups": [], "extra": ["coffee_cup", "donut", "pretzel"], "shelf": 3, "lines": "clerk_cart"},
 	"vending": {"name": "Vending Machine", "open": 0, "close": 1440, "groups": [], "extra": ["soda_can", "energy_can", "candy_bar", "chips"], "shelf": 4, "lines": ""},
 	"tabac": {"name": "Corner Tabac", "open": 450, "close": 1410, "groups": [], "extra": ["cig_pack", "joint", "brownie", "beer_can", "wine_bottle", "whisky_flask"], "shelf": 6, "lines": "clerk_tabac"},
+	"dealer": {"name": "A Guy You Know", "open": 630, "close": 1410, "groups": [], "extra": ["coke_bag"], "shelf": 1, "lines": "dealer", "shut": "The car is empty"},
+}
+## Where to go for each habit, nearest first, and how to say where that is.
+const SUPPLIERS := ["tabac", "dealer", "mart"]
+const DIRECTIONS := {
+	"tabac": "The Tabac is next door: turn right out of your front door.",
+	"dealer": "Your guy is in the grey car across the road, outside the QuickStop.",
+	"mart": "The QuickStop across the road has some.",
 }
 const VENDING_EATS := 12.0        ## % chance the machine keeps your money
 const TOWN_SPOTS := {"garden": "gnome", "roadworks": "traffic_cone", "park": "basketball", "bench": "teddy"}
@@ -378,9 +387,9 @@ func options(thing: String) -> Array:
 			out.append(_opt("look", "Look at the hoop", "use", "Throw a basketball through it (Q)."))
 		"news_box":
 			out.append(_buy_opt("news_box", "newspaper"))
-		"mart", "diner", "odds", "cart", "vending", "tabac":
+		"mart", "diner", "odds", "cart", "vending", "tabac", "dealer":
 			if not shop_open(thing):
-				out.append(_opt("closed", "%s is closed" % str(SHOPS[thing].name), "use", "", false, "Open %s to %s." % [Cfg.fmt_time(float(SHOPS[thing].open)), Cfg.fmt_time(float(SHOPS[thing].close))]))
+				out.append(_opt("closed", str(SHOPS[thing].get("shut", "%s is closed" % str(SHOPS[thing].name))), "use", "", false, "Open %s to %s." % [Cfg.fmt_time(float(SHOPS[thing].open)), Cfg.fmt_time(float(SHOPS[thing].close))]))
 			else:
 				for what in shop_stock(thing):
 					out.append(_buy_opt(thing, str(what)))
@@ -843,6 +852,18 @@ func buy(shop: String, what: String) -> Dictionary:
 	return it
 
 
+func supplier(habit: String) -> Dictionary:
+	## Where to buy something for a habit right now: {shop, what}, the nearest
+	## open place first. Empty if nowhere that sells it is open.
+	for shop in SUPPLIERS:
+		if not shop_open(str(shop)):
+			continue
+		for what in shop_stock(str(shop)):
+			if Db.foods.has(str(what)) and habit in Game.needs.feeds(Db.foods[str(what)]):
+				return {"shop": str(shop), "what": str(what)}
+	return {}
+
+
 func release() -> void:
 	if held != "":
 		held = ""
@@ -865,6 +886,7 @@ func bite_view(it: Dictionary) -> Dictionary:
 	v["smoke"] = float(def.smoke) / n
 	v["booze"] = float(def.booze) / n
 	v["weed"] = float(def.weed) / n
+	v["coke"] = float(def.coke) / n
 	if float(def.fullness) > 0.0 and fullness() + float(def.fullness) / n > stomach():
 		v.why = "You are stuffed. Give it a while."
 		Game.tutor.hint("stuffed")
@@ -887,6 +909,8 @@ func gives(def: Dictionary) -> String:
 		parts.append("+%d Drink" % int(round(minf(100.0, float(def.booze) * Needs.DRINK_PER_UNIT))))
 	if float(def.weed) > 0.0:
 		parts.append("+%d Weed" % int(round(minf(100.0, float(def.weed) * Needs.WEED_PER_MINUTE))))
+	if float(def.coke) > 0.0:
+		parts.append("+%d Coke a line" % int(round(float(def.coke) * Needs.COKE_PER_MINUTE / float(maxi(1, int(def.bites))))))
 	return ", ".join(parts) if not parts.is_empty() else "Does nothing for you"
 
 
@@ -943,6 +967,7 @@ func _indulge(def: Dictionary, share: float) -> void:
 				"smoke": "You do not smoke. Your lungs would like that on record.",
 				"drink": "You are not a drinker. This will not take much.",
 				"weed": "You do not usually. The afternoon is about to get longer.",
+				"coke": "You do not usually. You are about to be very good company, in your own opinion.",
 			}[str(habit)], "info")
 	var now := Game.needs.drunk_state()
 	if now != before and now != "":

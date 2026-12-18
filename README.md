@@ -67,22 +67,25 @@ To open the project in the editor:
 Mouse sensitivity, field of view, head bob and the pixel size (1 is a sharp
 picture, 4 is the chunkiest) are in Settings.
 
-**Who you are.** Five people to play as, or one you put together yourself:
+**Who you are.** Six people to play as, or one you put together yourself:
 
 | | Looks like | Good at | Bad at | Habit |
 | --- | --- | --- | --- | --- |
 | Offermane (default) | Tall, very fat, bearded, a tooth missing | Eating: a bigger stomach, and food does more | Walking: slow, and it costs him | Drink |
-| The Manager | Slim, thin beard, thin black hair, a cigarette | Lying: +8% on everything; looks busy standing still | Walking costs more | Smoke |
+| The Manager | Slim, thin beard, thin black hair, a cigarette | Lying: +8% on everything; looks busy standing still | Walking costs more | Smoke, Drink, Weed |
 | Nass Boulette | Small, slim, bald | Fast; better in writing; easy to overlook | That voice: worse on every call; small stomach | None |
 | Cockpit | Tall, hair to his jaw, red eyes, a cigarette | Relaxing; nothing at the desk gets to him | Looks as busy as he is; slow to answer | Smoke, Weed |
-| Moritz | Small, bald, glasses | Efficient: lies cost less Energy; more time to answer | Cannot relax | Drink |
+| Moritz | Small, bald, glasses | Efficient: lies cost less Energy; more time to answer | Cannot relax | Drink, Smoke |
+| The Fintech Bro | Very tall, very thin, dark hair, stubble, a gilet | Calls: +10% on lies out loud; starts with $180 more; fast | Worse by message; small stomach; cannot relax | Smoke, Drink, Weed, Coke |
 
 A **habit** is a bar under your stats that falls all day. Let it run low and
 lies land worse, you cannot relax properly and Energy leaks; let it run out
 and it costs Health. What
 fixes it starts in your pocket, there is beer in the fridge, and the Tabac next
-door sells cigarettes, beer, wine, whisky, joints and brownies. Anybody can
-have one. A non-drinker is tipsy after a can (lies come easier) and drunk
+door sells cigarettes, beer, wine, whisky, joints and brownies. Cocaine comes
+from a man with a grey car outside the QuickStop, from half past ten. With
+several habits the worst one counts in full and each other one by half.
+Anybody can have one. A non-drinker is tipsy after a can (lies come easier) and drunk
 after a flask (they do not).
 
 **Not sure what to do?** A new game opens with who you are and what the job

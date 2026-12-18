@@ -81,7 +81,7 @@ static func how_to_panel() -> Control:
 		["moon", UI.TEAL, "Paid slacking", "Surviving is a pass. Your grade is the hours you spent on the sofa, the console and the bed between 09:00 and 17:00."],
 		["bolt", UI.GREEN, "Junk food", "It turns up around the flat every morning. Pick it up, carry it about, eat it a bite at a time for Energy. You can only eat so much at once, and the wrappers belong in a bin."],
 		["coin", UI.ACCENT, "The town", "Your front door opens onto a street: three shops, a Tabac next door, a coffee cart, a park. Buy things by looking at them. While you are out your status says Away, and a colleague who sees you during work hours may tell your manager. Lunch and evenings are safe."],
-		["smoke", Color("c9c2b0"), "Habits", "Some characters smoke, drink or both. Each habit is a bar that falls all day. Low: lies land worse, leisure does less and Energy leaks. Empty: it costs Health. Cigarettes, beer and the rest come from your pockets, the fridge and the Tabac. Anybody can have one; too much drink and it shows."],
+		["smoke", Color("c9c2b0"), "Habits", "Most characters smoke, drink, or worse. Each habit is a bar that falls all day. Low: lies land worse, leisure does less and Energy leaks. Empty: it costs Health. Cigarettes, beer and the rest come from your pockets, the fridge, the Tabac and a man with a grey car. Anybody can have one; too much drink and it shows."],
 		["task", UI.TEAL, "What now", "The line under your stats always says the most useful thing to do, and a yellow point hangs over where to do it. Turn it off with Contextual tips in Settings."],
 	]:
 		var h := UI.hbox(10)

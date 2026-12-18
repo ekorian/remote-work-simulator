@@ -20,7 +20,7 @@ The jokes are bright; the house is not.
 
 ## Who you are
 
-A new game asks who you are: one of five authored characters, or one you put
+A new game asks who you are: one of six authored characters, or one you put
 together (skin, hair, beard, build, height, clothes, and any habits you want).
 A character is a look, a handful of traits that change the numbers, and
 perhaps a habit.
@@ -28,20 +28,26 @@ perhaps a habit.
 | | Traits | Habit | Starts with |
 | --- | --- | --- | --- |
 | Offermane | Stomach x1.6, food x1.25, leisure x1.1; speed x0.86, walking costs x1.5 | Drink | Two cans of beer |
-| The Manager | +8% on every lie, Illusion fades x0.8; walking costs x1.25 | Smoke | A pack of cigarettes |
+| The Manager | +8% on every lie, Illusion fades x0.8; walking costs x1.25 | Smoke, Drink, Weed | A pack, a can and a joint |
 | Nass Boulette | Speed x1.18, walking costs x0.7, +7% on lies by message, absence noticed x0.8; -8% on lies on any call, stomach x0.7 | None | Nothing |
 | Cockpit | Leisure x1.35, desk drain x0.6, stomach x1.2; Illusion fades x1.25, time to answer x0.85 | Smoke, Weed | A pack and a joint |
-| Moritz | Energy costs x0.75, time to answer x1.15; leisure x0.85, stomach x0.85 | Drink | Two cans of beer |
+| Moritz | Energy costs x0.75, time to answer x1.15; leisure x0.85, stomach x0.85 | Drink, Smoke | Two cans of beer and a pack |
+| The Fintech Bro | +10% on lies on any call, speed x1.1, $180 extra on Monday; -4% on lies by message, stomach x0.65, leisure x0.8 | Smoke, Drink, Weed, Coke | A pack, a can, a joint and a little bag |
 
 Height is real: a tall character's eyes are higher, a short one's lower. Each
-of the five has a voice of their own, heard when they answer on a call. A
+of the six has a voice of their own, heard when they answer on a call. A
 character of your own has no traits.
+
+The difficulty list on the same screen shows names only; hover a name (or
+its "?") for what it means.
 
 ## Habits
 
 A habit is a bar from 0 to 100, shown under the four resources for the
 characters who have one. It starts the week at 72, starts every later day at
 55, and falls every minute you are awake (Smoke fastest, Weed slowest).
+With more than one habit low at once, the worst counts in full and each of
+the others by half, and Health only ever goes at the one rate.
 
 - **Under 40** you want one: -8% on every lie, leisure does 15% less, and
   Energy leaks.
@@ -57,6 +63,7 @@ characters who have one. It starts the week at 72, starts every later day at
 | Can of Beer (3 gulps) | Drink +36 | 1 unit of alcohol |
 | Bottle of Red (6) | Drink +100 | 3.2 units. Does not fit in a pocket |
 | Flask of Whisky (3) | Drink +86 | 2.4 units |
+| Little Bag (4 lines) | Coke +33 each | 30 minutes buzzing each; Energy up, a little Health down |
 
 Anybody can smoke, drink or get high; only somebody with the habit has a bar
 for it to fill.
@@ -69,12 +76,17 @@ for it to fill.
   it. Go to bed drunk and you wake up with a hangover.
 - **High**: leisure and food do a fifth more. For anybody but a habitual
   smoker it also costs 5% on lies and 15% of the time to answer.
+- **Buzzing** (cocaine): +6% on lies, 12% faster, everything costs 15% less
+  Energy, and leisure does 15% less because you cannot sit still. When it
+  wears off it takes nine Energy back.
 - Martin may notice: a drunk message gets "Everything OK over there?", and
   red eyes on a video call get a question at the start of it.
 
 Where it comes from: your pocket on Monday, two cans in the fridge door every
-morning, a parcel from your mum on Monday morning, the QuickStop (beer and
-cigarettes) and the Tabac. When a bar runs low the coach says where the
+morning, a parcel from your mum on Monday morning (she does not send
+cocaine), the QuickStop (beer and cigarettes), the Tabac, and for cocaine a
+man who stands by a grey car outside the QuickStop from 10:30 to 23:30: walk
+up to the driver's door. When a bar runs low the coach says where the
 nearest one is, down to which key takes it out of your pocket, and Dave
 offers to cover for you while you have it.
 

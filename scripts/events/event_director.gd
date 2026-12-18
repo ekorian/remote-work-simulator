@@ -196,6 +196,8 @@ func check(cond: Dictionary, ctx: Dictionary = {}, planning: bool = false) -> bo
 	# Who you are: an event for people with a habit (or for people without one).
 	if cond.has("habit") and Game.needs.levels.is_empty() == bool(cond.habit):
 		return false
+	if cond.has("has_habit") and not Game.needs.has(str(cond.has_habit)):
+		return false
 	if planning:
 		return true
 	if bool(cond.get("habit_low", false)) and Game.needs.lowest() == "":

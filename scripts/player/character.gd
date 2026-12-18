@@ -6,16 +6,17 @@ extends Node3D
 const SKINS := [Color("ffdcc2"), Color("f3c19c"), Color("d9a074"), Color("b87a4f"), Color("8d5a36"), Color("5e3a22")]
 const HAIR_COLORS := [Color("2b2018"), Color("5a3a22"), Color("a86a32"), Color("e6c15a"), Color("c8472f"), Color("d9d9e0"), Color("ff6fae"), Color("4fb3ff"), Color("8a5a30")]
 const HAIR_STYLES := ["Short", "Bun", "Long", "Mohawk", "Bald", "Cap", "Curly", "Thinning", "Jaw length", "Shaved"]
-const SHIRTS := [Color("4fb3ff"), Color("ff8c5a"), Color("5ad17a"), Color("b48cff"), Color("ffd166"), Color("ff5d73"), Color("5ad1c8"), Color("8a86a8")]
-const PANTS := [Color("3a4a78"), Color("2f2f3a"), Color("6b5a44"), Color("4a6b52"), Color("7a3d4f"), Color("c9c4e6")]
+const SHIRTS := [Color("4fb3ff"), Color("ff8c5a"), Color("5ad17a"), Color("b48cff"), Color("ffd166"), Color("ff5d73"), Color("5ad1c8"), Color("8a86a8"), Color("e6ebf4")]
+const PANTS := [Color("3a4a78"), Color("2f2f3a"), Color("6b5a44"), Color("4a6b52"), Color("7a3d4f"), Color("c9c4e6"), Color("c9b48a")]
 
 const ACCESSORIES := ["None", "Glasses", "Headphones", "Beanie", "Bow tie"]
-const BEARDS := ["None", "Thin", "Full"]
+const BEARDS := ["None", "Thin", "Full", "Stubble"]
 const BUILDS := {"Slim": 0.45, "Average": 1.0, "Heavy": 1.5, "Very heavy": 2.0}
 const HEIGHTS := {"Short": 0.87, "Average": 1.0, "Tall": 1.12}
 
 ## Optional keys beyond these: height (0.8..1.2), build (0.4 slim, 1 average,
-## 2 very heavy), beard (index into BEARDS), tooth_gap, red_eyes, cig, stache, tie.
+## 2 very heavy), beard (index into BEARDS), tooth_gap, red_eyes, cig, stache, tie,
+## vest (a padded gilet over the shirt).
 const DEFAULT_LOOK := {"name": "Alex", "skin": 1, "hair": 0, "hair_color": 1, "shirt": 0, "pants": 0, "accessory": 0}
 
 var look: Dictionary = DEFAULT_LOOK.duplicate()
@@ -109,13 +110,21 @@ func rebuild() -> void:
 	_rig = Kit.node(self, Vector3.ZERO, "Rig")
 	_rig.scale = Vector3.ONE * height_of(look)
 	_body = Kit.node(_rig, Vector3(0, 0.56, 0), "Body")
-	# Torso
+	# Torso. A gilet covers it and leaves the sleeves showing.
+	var gilet := bool(look.get("vest", false)) and outfit == "casual"
+	if gilet:
+		shirt = Color("27314d")
 	Kit.cyl(_body, hips, 0.5, Vector3(0, 0.25, 0), shirt, 8, chest)
+	if gilet:
+		for i in 3:
+			Kit.cyl(_body, lerpf(hips, chest, 0.2 + 0.3 * i) + 0.012, 0.022, Vector3(0, 0.1 + 0.15 * i, 0), shirt.lightened(0.14), 8)     # quilting
+		Kit.box(_body, Vector3(0.02, 0.46, 0.02), Vector3(0, 0.25, -lerpf(hips, chest, 0.5) - 0.004), Color("c8ccd8"))                   # the zip
+		Kit.cyl(_body, chest + 0.02, 0.07, Vector3(0, 0.5, 0), shirt, 8)                                                            # a collar, up
 	if heavy > 0.15:
 		var gut := Kit.ball(_body, hips, Vector3(0, 0.17, -belly * 0.75), shirt, 10)
 		gut.scale = Vector3(1.0, 0.86, 1.0 + belly * 1.2)
 		Kit.cyl(_body, hips * 1.02, 0.05, Vector3(0, 0.02, 0), pants.darkened(0.12), 8)      # a belt, doing its best
-	if outfit == "casual":
+	if outfit == "casual" and not gilet:
 		Kit.box(_body, Vector3(0.2, 0.1, 0.05), Vector3(0, 0.16, -front - 0.01), shirt.darkened(0.18))   # hoodie pocket
 	if outfit == "pajamas":
 		for i in 3:
@@ -130,7 +139,7 @@ func rebuild() -> void:
 	if heavy > 0.5:
 		Kit.ball(_head, 0.2, Vector3(0, 0.07, -0.07), skin.darkened(0.03), 10).scale = Vector3(1.15, 0.6, 1.0)   # a second chin
 	var beard := int(look.get("beard", 0)) % BEARDS.size()
-	var face_z := -0.262 - (0.07 if beard == 2 else 0.0)        # a full beard pushes the mouth out with it
+	var face_z := -0.262 - (0.07 if beard == 2 else (0.024 if beard == 3 else 0.0))        # a beard pushes the mouth out with it
 	for sx in [-1.0, 1.0]:
 		if bool(look.get("red_eyes", false)):
 			Kit.ball(_head, 0.05, Vector3(0.105 * sx, 0.26, -0.25), Color("d9555e"), 8)                # bloodshot
@@ -151,6 +160,13 @@ func rebuild() -> void:
 			Kit.box(_head, Vector3(0.03, 0.13, 0.12), Vector3(0.262 * sx, 0.13, -0.12), hair_c)
 		Kit.box(_head, Vector3(0.09, 0.05, 0.03), Vector3(0, 0.085, -0.262), hair_c)
 		Kit.box(_head, Vector3(0.15, 0.018, 0.02), Vector3(0, 0.165, -0.276), hair_c)
+	elif beard == 3:
+		# Two days' growth: a shadow over the jaw and the lip, barely off the skin.
+		var shadow := skin.lerp(hair_c, 0.3)
+		var jaw := Kit.ball(_head, 0.285, Vector3(0, 0.215, -0.012), shadow, 12)
+		jaw.scale = Vector3(1.0, 0.56, 1.0)
+		jaw.position.y = 0.105
+		Kit.box(_head, Vector3(0.15, 0.024, 0.02), Vector3(0, 0.172, -0.276), shadow)
 	_mouth = Kit.box(_head, Vector3(0.1, 0.022, 0.02), Vector3(0, 0.13, face_z - 0.01), Color("7a3d4f"))
 	if bool(look.get("tooth_gap", false)):
 		# A grin with one tooth not in it.

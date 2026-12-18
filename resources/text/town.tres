@@ -32,6 +32,12 @@ lines = {
     "The gnome is not haunted. I'd have charged more.",
     "You break it, you bought it. You look at it too long, you bought it."
   ],
+  "dealer": [
+    "Office hours. Half ten till late.",
+    "I don't do receipts. I do loyalty, though.",
+    "You work from home? So do I, technically.",
+    "Never met you. That's the service."
+  ],
   "clerk_tabac": [
     "Cigarettes, bottles, and a shelf I do not have to keep under the counter any more.",
     "You look like a man with a meeting to avoid.",

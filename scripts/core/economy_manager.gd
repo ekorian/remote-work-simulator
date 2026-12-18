@@ -12,7 +12,7 @@ var earned := 0              ## total salary paid this week
 
 
 func setup_run() -> void:
-	money = Cfg.START_MONEY
+	money = Cfg.START_MONEY + int(Game.character().get("traits", {}).get("cash", 0))      # some people arrive with money
 	favors = 0
 	earned = 0
 

@@ -578,7 +578,7 @@ func use_held() -> void:
 	var res := Game.home.eat(held.item_id)
 	if bool(res.ok):
 		player.bite()
-		Bus.sfx.emit("puff" if how == "Smoke" else ("gulp" if how == "Drink" else "bite"))
+		Bus.sfx.emit({"Smoke": "puff", "Drink": "gulp", "Snort": "sniff"}.get(how, "bite"))
 		if how == "Smoke":
 			_puff(Color("b9d6b0") if float(def.get("weed", 0.0)) > 0.0 else Color("dcdcdc"))
 

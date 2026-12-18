@@ -755,7 +755,7 @@ func _update_world_widgets() -> void:
 			var view := Game.home.bite_view(it)
 			var total := int(Game.home.food(it).get("bites", 1))
 			var parts: Array = ["%d of %d left" % [int(it.bites), total]]
-			var go: String = {"Smoke": "a drag", "Drink": "a gulp"}.get(str(view.verb), "a bite")
+			var go: String = {"Smoke": "a drag", "Drink": "a gulp", "Snort": "a line"}.get(str(view.verb), "a bite")
 			if float(view.energy) >= 0.5:
 				parts.append("+%d Energy %s" % [int(round(float(view.energy))), go])
 			if absf(float(view.health)) >= 0.5:
@@ -766,6 +766,8 @@ func _update_world_widgets() -> void:
 				parts.append("+%d Drink" % int(round(float(view.booze) * Needs.DRINK_PER_UNIT)) if Game.needs.has("drink") else "strong stuff")
 			if float(view.weed) > 0.0:
 				parts.append("+%d Weed" % int(round(float(view.weed) * Needs.WEED_PER_MINUTE)) if Game.needs.has("weed") else "%d min high" % int(round(float(view.weed))))
+			if float(view.coke) > 0.0:
+				parts.append("+%d Coke" % int(round(float(view.coke) * Needs.COKE_PER_MINUTE)) if Game.needs.has("coke") else "%d min of confidence" % int(round(float(view.coke))))
 			if bool(it.get("hot", false)):
 				parts.append("hot")
 			_held_hint.text = "  -  ".join(parts) if bool(view.ok) else str(view.why)

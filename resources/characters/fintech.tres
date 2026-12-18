@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CharacterDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/character_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "fintech"
+display_name = "The Fintech Bro"
+tagline = "Disrupting the concept of a working day"
+blurb = "Very tall, very thin, dark hair, two days of beard and a gilet. He is between funding rounds and took this job for the health insurance."
+order = 5
+look = {"name": "The Fintech Bro", "skin": 1, "hair": 0, "hair_color": 0, "shirt": 8, "pants": 6, "accessory": 0, "height": 1.2, "build": 0.4, "beard": 3, "vest": true}
+habits = ["smoke", "drink", "weed", "coke"]
+traits = {"call_bluff": 10.0, "chat_bluff": -4.0, "speed": 1.1, "cash": 180.0, "stomach": 0.65, "leisure": 0.8}
+perks = ["Born for the pitch: +10% on lies told out loud, on any call.", "Seed money: starts the week with $180 more.", "Long legs: 10% faster."]
+flaws = ["Writes like a LinkedIn post: -4% on lies told by message.", "Lives on air: a small stomach, and leisure heals 20% less.", "Four habits: keep the Smoke, Drink, Weed and Coke bars up."]
+kit = ["cig_pack", "beer_can", "joint", "coke_bag"]
+story = ["The Fintech Bro has founded four companies. Three of them were the same company.", "His last app let you split a bill with people you had already stopped speaking to.", "SynerCorp pays him a salary, which he describes to friends as non-dilutive funding."]
+voice = "bro"

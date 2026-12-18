@@ -313,7 +313,7 @@ func _scene_cast() -> void:
 	main.new_game.visible = false
 	for id in Db.character_order():
 		main.world.player.body.set_look(Db.characters[id].look, "casual")
-		main.world.stage.fov = 24.0
+		main.world.stage.fov = 30.0
 		await wait(0.4)
 		await snap("face_%s" % str(id))
 	main.show_menu()
@@ -368,6 +368,46 @@ func _scene_guide() -> void:
 	_stand(Vector3(-1.6, 0, 1.4), Vector3(-5.0, 1.0, 3.4))
 	await wait(1.2)
 	await snap("guide_coach_craving")
+
+
+func _scene_bro() -> void:
+	## The Fintech Bro, his four bars, and the grey car.
+	var w: World = main.world
+	main.show_setup()
+	await wait(0.6)
+	main.new_game._pick_who("fintech")
+	await wait(0.6)
+	await snap("bro_setup")
+	main.new_game.visible = false
+	main.world.stage.fov = 30.0
+	await wait(0.4)
+	await snap("bro_face")
+	await _start_as("fintech")
+	Game.time.timers.clear()
+	Game.comms.meetings.clear()
+	Game.comms.prompts.clear()
+	Game.time.manual = true
+	Game.time.minute = 735.0
+	Game.presence.update()
+	await wait(1.2)
+	_stand(Vector3(-9.6, 0, 16.2), Vector3(-13.4, 0.9, 14.6))
+	await wait(1.0)
+	await snap("bro_car")
+	var door: Interactable = w.apartment.things["dealer"]
+	_stand(door.use_point(), door.global_position + Vector3(0, 0.9, 0))
+	await wait(0.8)
+	await snap("bro_car_door")
+	Game.needs.levels.coke = 8.0
+	Game.needs.levels.smoke = 30.0
+	Game.needs._note()
+	Game.home.draw(str(Game.home.pockets[3]))
+	_stand(Vector3(-1.6, 0, 1.4), Vector3(-5.0, 1.0, 3.4))
+	await wait(1.0)
+	await snap("bro_bars")
+	w.use_held()
+	await wait(0.6)
+	await snap("bro_buzzing")
+	Game.time.manual = false
 
 
 func _scene_vices() -> void:
@@ -880,7 +920,7 @@ func _scene_autoplay() -> void:
 	await wait(1.0)
 	await snap("auto_final")
 	var res: Dictionary = Game.result
-	print("AUTOPLAY as %s: smoked=%d drank=%d toked=%d  nights passed out=%d" % [_auto_who, int(Game.week.get("smoked", 0)), int(Game.week.get("drunk", 0)), int(Game.week.get("toked", 0)), _auto_out])
+	print("AUTOPLAY as %s: smoked=%d drank=%d toked=%d snorted=%d  nights passed out=%d" % [_auto_who, int(Game.week.get("smoked", 0)), int(Game.week.get("drunk", 0)), int(Game.week.get("toked", 0)), int(Game.week.get("snorted", 0)), _auto_out])
 	if res.is_empty() and Game.active:
 		print("AUTOPLAY STALLED: t=%s phase=%s hold=%s paused=%s busy=%s act=%s pos=%s seated=%s walking=%s desktop=%s shop=%s ring=%s call=%s report=%s pause=%s menu=%s phone=%s prompts=%d energy=%.0f fps=%d" % [
 			Cfg.fmt_time(float(Game.time.minute)), str(Game.time.phase), str(Game.time.hold), str(Game.paused), str(Game.activities.busy()), str(Game.activities.current.get("id", "")),
@@ -1079,12 +1119,12 @@ func _auto_habit(w: World) -> bool:
 		return true
 	if need == "drink" and int(Game.home.things.get("beers", 0)) > 0 and Game.home.held == "":
 		return Game.home.use("fridge", "beer")
-	var fix: String = {"smoke": "cig_pack", "drink": "beer_can", "weed": "joint"}[need]
-	if not Game.home.shop_open("tabac") or not Game.economy.can_afford(Game.home.price_of(fix)):
+	var from := Game.home.supplier(need)
+	if from.is_empty() or not Game.economy.can_afford(Game.home.price_of(str(from.what))):
 		return false
-	var till: Interactable = w.apartment.things["tabac"]
+	var till: Interactable = w.apartment.things[str(from.shop)]
 	if w.player.global_position.distance_to(till.use_point()) < 1.6:
-		return not Game.home.buy("tabac", fix).is_empty()
+		return not Game.home.buy(str(from.shop), str(from.what)).is_empty()
 	w.interact(till)
 	return true
 

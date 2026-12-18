@@ -40,6 +40,7 @@ const PEOPLE := [
 	{"id": "brenda", "npc": "brenda", "at": Vector3(13.6, 0, 9.3), "yaw": 90.0, "hours": [[550, 590], [840, 870]]},
 	{"id": "martin", "npc": "martin", "at": Vector3(16.3, 0, 9.3), "yaw": -90.0, "hours": [[630, 648]]},
 	{"id": "priya", "npc": "priya", "at": Vector3(-12.6, 0, 20.4), "yaw": -90.0, "hours": [[1085, 1130]]},
+	{"id": "dealer", "name": "A Guy You Know", "at": Vector3(-15.3, 0, 15.3), "yaw": -90.0, "lines": "dealer", "shop": "dealer"},
 	{"id": "clerk_tabac", "name": "Tobacconist", "at": Vector3(-10.7, 0, 6.35), "yaw": 180.0, "lines": "clerk_tabac", "shop": "tabac"},
 ]
 
@@ -52,6 +53,7 @@ static func build(apt: Apartment) -> void:
 		_shop(apt, str(id))
 	_street(apt)
 	_tabac(apt)
+	_dealer(apt)
 	_park(apt)
 	_backdrop(apt)
 
@@ -339,6 +341,24 @@ static func _tabac(apt: Apartment) -> void:
 		var sx := cx - 1.35 + i * 0.4
 		slots.append({"pos": Vector3(sx, 1.015, front + 0.02), "yaw": 0.0, "stand": Vector3(sx, 0, front + 1.15)})
 	apt.parts["slots_tabac"] = slots
+
+
+static func _dealer(apt: Apartment) -> void:
+	## A grey car with dark windows, parked outside the QuickStop from late
+	## morning. The man who goes with it stands at the back of it. He is the shop.
+	var grey := Color("5b6068")
+	var car := apt._prop(Vector3(-13.0, 0, 14.3), 0.0, Vector2(3.6, 1.5), 1.3, "DealerCar")
+	Kit.box(car, Vector3(3.6, 0.6, 1.5), Vector3(0, 0.5, 0), grey)
+	Kit.box(car, Vector3(2.0, 0.55, 1.36), Vector3(-0.1, 1.05, 0), grey.lightened(0.1))
+	Kit.box(car, Vector3(1.9, 0.4, 1.38), Vector3(-0.1, 1.05, 0), Color("1c2026"), 0.2)          # windows you cannot see in through
+	for wx in [-1.15, 1.15]:
+		for wz in [-0.72, 0.72]:
+			Kit.cyl(car, 0.3, 0.2, Vector3(wx, 0.3, wz), Apartment.C_DARK, 10).rotation.x = PI / 2.0
+	Kit.box(car, Vector3(0.5, 0.12, 0.04), Vector3(1.55, 0.55, 0.76), Color("f2c230"), 0.4, 0.4)   # one indicator, left on
+	# The driver's door, pavement side: this is where business is done.
+	var door := apt._thing("dealer", car, Vector3(0.25, 0, 0.76), Vector3(2.4, 1.3, 0.4), Vector3(0, 0.72, 0), Vector3(0, 0, 0.95))
+	Kit.box(door, Vector3(0.9, 0.5, 0.03), Vector3(0, 0.52, 0.0), grey.darkened(0.12))
+	Kit.box(door, Vector3(0.12, 0.03, 0.04), Vector3(0.3, 0.62, 0.02), Apartment.C_METAL, 0.3)
 
 
 static func _pine(apt: Apartment, pos: Vector3, s: float = 1.0, turn: float = 0.0) -> Node3D:

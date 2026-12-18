@@ -37,10 +37,10 @@ const MODELS := [
 	"chips", "popcorn", "nachos", "cereal", "onion_rings",
 	"pizza_slice", "pizza_box", "burger", "hot_dog", "fries", "nuggets", "taco", "burrito", "toastie", "drumsticks", "corn_dog", "noodles", "pancakes", "waffle",
 	"soda_can", "energy_can", "soda_cup", "milkshake", "choc_milk", "coffee_cup",
-	"cig_pack", "joint", "brownie", "beer_can", "wine_bottle", "whisky_flask",
+	"cig_pack", "joint", "brownie", "beer_can", "wine_bottle", "whisky_flask", "coke_bag",
 ]
 const TRASH := ["trash_wrapper", "trash_can", "trash_cup", "trash_box", "trash_bag", "trash_stick", "trash_pizza_box",
-	"trash_pack", "trash_bottle", "trash_flask"]
+	"trash_pack", "trash_bottle", "trash_flask", "trash_baggie"]
 const TOYS := ["stress_ball", "rubber_duck", "paper_ball", "basketball", "book", "gnome", "cactus", "trophy", "teddy", "snow_globe",
 	"traffic_cone", "flowers", "newspaper", "scratch_card"]
 
@@ -97,6 +97,8 @@ static func build(model: String, parent: Node3D, tint: Color = Color.WHITE) -> D
 		"beer_can": _beer_can(n, tint, out)
 		"wine_bottle": _bottle(n, tint, out, true)
 		"whisky_flask": _flask(n, tint, out, true)
+		"coke_bag": _baggie(n, tint, out, true)
+		"trash_baggie": _baggie(n, tint, out, false)
 		"trash_pack": _empty_pack(n, tint, out)
 		"trash_bottle": _bottle(n, tint, out, false)
 		"trash_flask": _flask(n, tint, out, false)
@@ -682,6 +684,20 @@ static func _brownie(n: Node3D, color: Color, out: Dictionary) -> void:
 		leaf.rotation.y = -a
 	out.body = b
 	out.size = Vector3(0.076, 0.044, 0.076)
+
+
+static func _baggie(n: Node3D, powder: Color, out: Dictionary, full: bool) -> void:
+	## A small clear bag with a press seal. What is in it goes down a line at a time.
+	Kit.box(n, Vector3(0.05, 0.004, 0.066), Vector3(0, 0.002, 0), Color(0.86, 0.92, 0.97, 0.45), 0.2)
+	Kit.box(n, Vector3(0.052, 0.005, 0.006), Vector3(0, 0.003, -0.03), Color("4fb3ff"))
+	if full:
+		var heap := Kit.node(n, Vector3(0, 0.004, 0.008))
+		Kit.box(heap, Vector3(0.036, 0.012, 0.036), Vector3(0, 0.006, 0), powder)
+		Kit.box(heap, Vector3(0.022, 0.007, 0.022), Vector3(0.003, 0.014, -0.002), powder.darkened(0.06))
+		out.body = heap
+	else:
+		Kit.box(n, Vector3(0.03, 0.006, 0.02), Vector3(0.006, 0.004, 0.012), Color(0.86, 0.92, 0.97, 0.45), 0.2).rotation.y = 0.5
+	out.size = Vector3(0.052, 0.024 if full else 0.008, 0.068)
 
 
 static func _beer_can(n: Node3D, color: Color, out: Dictionary) -> void:
