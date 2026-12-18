@@ -76,7 +76,10 @@ func dress(look: Dictionary, outfit: String) -> void:
 	var thick := lerpf(0.86, 1.34, clampf((Character.build_of(look) - 0.4) / 1.6, 0.0, 1.0))
 	if not seated:
 		_eye_want = EYE * tall
-	if outfit == "shirt":
+	var bare := Character.wears_tee(look)          # a T-shirt: the forearm you see is your own
+	if bare:
+		sleeve = skin
+	elif outfit == "shirt":
 		sleeve = Color("f4f6fb")
 	elif outfit == "pajamas":
 		sleeve = Color("9fb6e8")
@@ -85,14 +88,33 @@ func dress(look: Dictionary, outfit: String) -> void:
 	var palm := Kit.ball(_arm, 0.047, Vector3(0.012, -0.04, 0.03), skin, 10)
 	palm.scale = Vector3(1.1, 0.8, 1.25)
 	Kit.ball(_arm, 0.02, Vector3(-0.036, -0.022, 0.0), skin, 8)                 # thumb
+	if bool(look.get("tattoos", false)):
+		# The forearm is out of sight in first person, so the ink you see is on
+		# the hand: four knuckles' worth, on the side that faces you.
+		var facing := Vector3(-0.2, 0.55, 0.8).normalized()
+		for i in 4:
+			var across := Vector3(1, 0, 0.25).normalized() * (float(i) - 1.5) * 0.017
+			var dot := Kit.box(_arm, Vector3(0.011, 0.006, 0.013), Vector3(0.012, -0.04, 0.03) + facing * Vector3(0.05, 0.036, 0.057) + across, Character.INK)
+			dot.rotation = Vector3(-0.9, 0.0, 0.0)
 	# The forearm runs from the wrist back towards your right hip.
 	var wrist := Vector3(0.03, -0.075, 0.09)
 	var along := Vector3(0.22, -0.5, 0.62).normalized()
 	var turn := Basis(Quaternion(Vector3.UP, along))
 	var fore := Kit.capsule(_arm, 0.044 * thick, 0.62, wrist + along * 0.3, sleeve, 10)
 	fore.basis = turn
-	var cuff := Kit.cyl(_arm, 0.052 * thick, 0.05, wrist + along * 0.03, sleeve.lightened(0.28), 12)
-	cuff.basis = turn
+	if not bare:
+		var cuff := Kit.cyl(_arm, 0.052 * thick, 0.05, wrist + along * 0.03, sleeve.lightened(0.28), 12)
+		cuff.basis = turn
+	elif bool(look.get("tattoos", false)):
+		# What is on it: two bands, and something that was a good idea at the time.
+		for d in [0.025, 0.06]:
+			var band := Kit.cyl(_arm, 0.0455 * thick, 0.018, wrist + along * float(d), Character.INK, 12)
+			band.basis = turn
+		var mark := Kit.cyl(_arm, 0.0452 * thick, 0.11, wrist + along * 0.17, Character.INK, 12)
+		mark.basis = turn
+		for d in [0.14, 0.195]:
+			var gap := Kit.cyl(_arm, 0.0458 * thick, 0.016, wrist + along * float(d), skin, 12)
+			gap.basis = turn
 	for mi in Kit.meshes_in(_arm):
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_arm.visible = false

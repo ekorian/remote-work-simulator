@@ -38,6 +38,11 @@ Height is real: a tall character's eyes are higher, a short one's lower. Each
 of the six has a voice of their own, heard when they answer on a call. A
 character of your own has no traits.
 
+Offermane owns one outfit: a T-shirt with holes in it and a pair of boxer
+shorts, over tattoos. His wardrobe offers the same three choices as anybody's
+with the same effects, under other names: the T-shirt and boxers, a tie over
+the T-shirt, and the T-shirt and boxers he slept in.
+
 The difficulty list on the same screen shows names only; hover a name (or
 its "?") for what it means.
 

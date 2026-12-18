@@ -370,6 +370,40 @@ func _scene_guide() -> void:
 	await snap("guide_coach_craving")
 
 
+func _scene_offermane() -> void:
+	## Offermane from the front, the side and the back, in each of his three outfits, and his arm.
+	var w: World = main.world
+	main.show_setup()
+	await wait(0.6)
+	main.new_game._pick_who("offermane")
+	main.new_game.visible = false
+	var body: Character = w.player.body
+	body.anim = "idle"
+	w.stage.fov = 34.0
+	for turn in [["front", 0.0], ["side", 1.1], ["back", PI]]:
+		body.rotation.y = float(turn[1])
+		await wait(0.5)
+		await snap("offermane_%s" % str(turn[0]))
+	body.rotation.y = 0.35
+	for outfit in ["shirt", "pajamas"]:
+		body.set_outfit(outfit)
+		await wait(0.5)
+		await snap("offermane_%s" % outfit)
+	body.rotation.y = 0.0
+	await _start_as("offermane")
+	Game.time.manual = true
+	var can := Game.home.item(str(Game.home.pockets[0]))
+	Game.home.hold(str(can.id))
+	_stand(Vector3(-1.6, 0, 1.4), Vector3(-5.0, 1.0, 3.4))
+	await wait(1.0)
+	await snap("offermane_arm")
+	main.hud.open_menu(w.apartment.things["wardrobe"])
+	await wait(0.5)
+	await snap("offermane_wardrobe")
+	main.hud.close_menu()
+	Game.time.manual = false
+
+
 func _scene_bro() -> void:
 	## The Fintech Bro, his four bars, and the grey car.
 	var w: World = main.world
@@ -823,6 +857,7 @@ func _scene_night() -> void:
 var _auto_diff := "survivor"
 var _auto_who := "cockpit"
 var _auto_out := 0
+var _auto_trip := 0.0
 var _auto_next := 0.0
 var _auto_walk := 0.0
 var _auto_shots := {}
@@ -1110,9 +1145,12 @@ func _auto_habit(w: World) -> bool:
 	for it in Game.home.carried():
 		if need in Game.needs.feeds(Game.home.food(it)) and not bool(it.get("trash", false)):
 			if Game.home.held != str(it.id):
-				Game.home.draw(str(it.id))
-			else:
-				w.use_held()
+				if not Game.home.draw(str(it.id)):
+					w.put_down()              # hands full of something that will not go in a pocket
+				return true
+			if not bool(Game.home.bite_view(it).ok):
+				return false                  # too full for it just now: get on with something else
+			w.use_held()
 			return true
 	if w.held != null and bool(Game.home.item(w.held.item_id).get("trash", false)):
 		w.throw_held()
@@ -1125,8 +1163,13 @@ func _auto_habit(w: World) -> bool:
 	var till: Interactable = w.apartment.things[str(from.shop)]
 	if w.player.global_position.distance_to(till.use_point()) < 1.6:
 		return not Game.home.buy(str(from.shop), str(from.what)).is_empty()
+	# One attempt at the walk every so often: if it cannot be made, life goes on.
+	var now := Time.get_ticks_msec() / 1000.0
+	if now < _auto_trip:
+		return false
+	_auto_trip = now + 8.0
 	w.interact(till)
-	return true
+	return w.player.walking_to_target()
 
 
 func _auto_goto_desk(w: World) -> void:

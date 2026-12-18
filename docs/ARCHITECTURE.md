@@ -197,7 +197,9 @@ which is what the coach and the test bots ask. The
 action is `vice` rather than `eat`, so it is counted and taught separately.
 
 The rig (`Character`) reads optional look keys beyond the original six:
-`height`, `build`, `beard`, `tooth_gap`, `red_eyes`, `cig`. Everything hangs
+`height`, `build`, `beard`, `tooth_gap`, `red_eyes`, `cig`, `vest`, `tattoos`,
+and `wears` (`"tee"`: always a holed T-shirt and boxer shorts, so the three
+outfits become variations on it and `Home.outfit_info` renames them). Everything hangs
 off one scaled node, so height is a scale; build widens the torso and limbs
 and adds a belly; `Player.dress` moves your eye height and thickens the
 first-person forearm to match.

@@ -121,9 +121,16 @@ const VENDING_EATS := 12.0        ## % chance the machine keeps your money
 const TOWN_SPOTS := {"garden": "gnome", "roadworks": "traffic_cone", "park": "basketball", "bench": "teddy"}
 
 const OUTFITS := {
-	"casual": {"label": "Hoodie and jeans", "hint": "Neutral on camera."},
-	"shirt": {"label": "Business on top, pajamas below", "hint": "+9% on video-call bluffs."},
-	"pajamas": {"label": "Full pajamas", "hint": "+20% health from leisure. -10% on video-call bluffs."},
+	"casual": {"label": "Hoodie and jeans", "short": "", "hint": "Neutral on camera."},
+	"shirt": {"label": "Business on top, pajamas below", "short": "shirt", "hint": "+9% on video-call bluffs."},
+	"pajamas": {"label": "Full pajamas", "short": "pajamas", "hint": "+20% health from leisure. -10% on video-call bluffs."},
+}
+## The same three, for somebody who only ever wears a T-shirt and boxer
+## shorts (look.wears == "tee"). They do the same; they are called something else.
+const OUTFITS_TEE := {
+	"casual": {"label": "T-shirt and boxers", "short": "", "hint": "Neutral on camera."},
+	"shirt": {"label": "A tie, over the T-shirt", "short": "a tie", "hint": "+9% on video-call bluffs."},
+	"pajamas": {"label": "The T-shirt and boxers you slept in", "short": "slept-in", "hint": "+20% health from leisure. -10% on video-call bluffs."},
 }
 
 
@@ -218,6 +225,12 @@ func new_day() -> void:
 
 
 # --- State queries -----------------------------------------------------------
+
+func outfit_info(id: String) -> Dictionary:
+	## {label, short, hint} for an outfit, as this character would call it.
+	var table: Dictionary = OUTFITS_TEE if str(Game.player.get("wears", "")) == "tee" else OUTFITS
+	return table.get(id, OUTFITS.casual)
+
 
 func router_on() -> bool:
 	return bool(things.get("router_on", true))
@@ -373,7 +386,7 @@ func options(thing: String) -> Array:
 				out.append(_timed("power_nap"))
 		"wardrobe":
 			for oid in OUTFITS:
-				var o: Dictionary = OUTFITS[oid]
+				var o: Dictionary = outfit_info(str(oid))
 				var cur: bool = str(outfit) == oid
 				out.append(_opt("wear_" + oid, o.label, "use", o.hint, not cur, "You're wearing this."))
 		"charger":
@@ -516,7 +529,7 @@ func use(thing: String, opt_id: String) -> bool:
 				Game.automation.flip(opt_id.trim_prefix("flip_"))
 			elif opt_id.begins_with("wear_"):
 				outfit = opt_id.trim_prefix("wear_")
-				Bus.toast.emit("Changed into: %s." % str(OUTFITS[str(outfit)].label), "info")
+				Bus.toast.emit("Changed into: %s." % str(outfit_info(str(outfit)).label), "info")
 	Game.presence.update()
 	Bus.thing_changed.emit(thing)
 	return true

@@ -13,10 +13,13 @@ const ACCESSORIES := ["None", "Glasses", "Headphones", "Beanie", "Bow tie"]
 const BEARDS := ["None", "Thin", "Full", "Stubble"]
 const BUILDS := {"Slim": 0.45, "Average": 1.0, "Heavy": 1.5, "Very heavy": 2.0}
 const HEIGHTS := {"Short": 0.87, "Average": 1.0, "Tall": 1.12}
+const INK := Color("2c4656")       ## tattoos: the blue-green that black ink goes
 
 ## Optional keys beyond these: height (0.8..1.2), build (0.4 slim, 1 average,
 ## 2 very heavy), beard (index into BEARDS), tooth_gap, red_eyes, cig, stache, tie,
-## vest (a padded gilet over the shirt).
+## vest (a padded gilet over the shirt), tattoos, and wears: "tee" for somebody
+## who is always in a T-shirt with holes in it and boxer shorts, whatever the
+## wardrobe says (business on top is then a tie over the T-shirt).
 const DEFAULT_LOOK := {"name": "Alex", "skin": 1, "hair": 0, "hair_color": 1, "shirt": 0, "pants": 0, "accessory": 0}
 
 var look: Dictionary = DEFAULT_LOOK.duplicate()
@@ -85,16 +88,24 @@ func rebuild() -> void:
 	var pants: Color = PANTS[int(look.pants) % PANTS.size()]
 	var sleeve := shirt
 	var tie := bool(look.get("tie", false))
-	match outfit:
-		"shirt":
-			shirt = Color("f4f6fb")
-			sleeve = shirt
-			pants = Color("9fb6e8")
-			tie = true
-		"pajamas":
-			shirt = Color("9fb6e8")
-			sleeve = shirt
-			pants = Color("9fb6e8")
+	var tee := wears_tee(look)
+	var inked := bool(look.get("tattoos", false))
+	if tee:
+		# The same T-shirt and boxers whatever the occasion. Dressing up is a tie.
+		shirt = shirt.darkened(0.1)
+		sleeve = shirt
+		tie = tie or outfit == "shirt"
+	else:
+		match outfit:
+			"shirt":
+				shirt = Color("f4f6fb")
+				sleeve = shirt
+				pants = Color("9fb6e8")
+				tie = true
+			"pajamas":
+				shirt = Color("9fb6e8")
+				sleeve = shirt
+				pants = Color("9fb6e8")
 	# Build: how wide the torso is at the hips and at the shoulders, and how
 	# far a belly sticks out in front of it.
 	var build := build_of(look)
@@ -111,7 +122,7 @@ func rebuild() -> void:
 	_rig.scale = Vector3.ONE * height_of(look)
 	_body = Kit.node(_rig, Vector3(0, 0.56, 0), "Body")
 	# Torso. A gilet covers it and leaves the sleeves showing.
-	var gilet := bool(look.get("vest", false)) and outfit == "casual"
+	var gilet := bool(look.get("vest", false)) and outfit == "casual" and not tee
 	if gilet:
 		shirt = Color("27314d")
 	Kit.cyl(_body, hips, 0.5, Vector3(0, 0.25, 0), shirt, 8, chest)
@@ -120,20 +131,57 @@ func rebuild() -> void:
 			Kit.cyl(_body, lerpf(hips, chest, 0.2 + 0.3 * i) + 0.012, 0.022, Vector3(0, 0.1 + 0.15 * i, 0), shirt.lightened(0.14), 8)     # quilting
 		Kit.box(_body, Vector3(0.02, 0.46, 0.02), Vector3(0, 0.25, -lerpf(hips, chest, 0.5) - 0.004), Color("c8ccd8"))                   # the zip
 		Kit.cyl(_body, chest + 0.02, 0.07, Vector3(0, 0.5, 0), shirt, 8)                                                            # a collar, up
+	var gut_at := Vector3(0, 0.17, -belly * 0.75)
+	var gut_size := Vector3(hips, hips * 0.86, hips * (1.0 + belly * 1.2))
 	if heavy > 0.15:
-		var gut := Kit.ball(_body, hips, Vector3(0, 0.17, -belly * 0.75), shirt, 10)
-		gut.scale = Vector3(1.0, 0.86, 1.0 + belly * 1.2)
-		Kit.cyl(_body, hips * 1.02, 0.05, Vector3(0, 0.02, 0), pants.darkened(0.12), 8)      # a belt, doing its best
-	if outfit == "casual" and not gilet:
+		var gut := Kit.ball(_body, hips, gut_at, shirt, 10)
+		gut.scale = gut_size / hips
+		if not tee:
+			Kit.cyl(_body, hips * 1.02, 0.05, Vector3(0, 0.02, 0), pants.darkened(0.12), 8)      # a belt, doing its best
+		if tee:
+			# The T-shirt stopped fitting some time ago: what it no longer covers.
+			var under := Kit.ball(_body, hips, gut_at + Vector3(0, -0.07, 0.01), skin.darkened(0.04), 10)
+			under.scale = gut_size / hips * 0.96
+	if tee:
+		# The seat of the shorts, and a waistband that has given up.
+		Kit.cyl(_body, hips * 1.03, 0.16, Vector3(0, 0.05, 0), pants, 8, hips * 1.0)
+		Kit.cyl(_body, hips * 1.04, 0.03, Vector3(0, 0.125, 0), pants.lightened(0.45), 8)
+		# Holes: skin showing through, on the belly, the chest, a shoulder and the back.
+		for hole in [[Vector3(-0.5, 0.35, -0.8), 0.036], [Vector3(0.62, -0.1, -0.78), 0.03], [Vector3(0.2, 0.62, -0.76), 0.024], [Vector3(-0.85, 0.3, 0.42), 0.03], [Vector3(0.3, 0.2, 0.93), 0.034]]:
+			var dir: Vector3 = (hole[0] as Vector3).normalized()
+			var at := Vector3.ZERO
+			var out := Vector3.ZERO
+			if heavy > 0.15 and dir.z < 0.0:
+				at = gut_at + dir * gut_size                       # on the belly
+				out = (dir / gut_size).normalized()
+			else:
+				var y := clampf(0.25 + dir.y * 0.3, 0.08, 0.46)
+				var r := lerpf(hips, chest, y / 0.5)
+				var flat := Vector2(dir.x, dir.z).normalized()
+				at = Vector3(flat.x * r, y, flat.y * r)                # on the back and sides
+				out = Vector3(flat.x, 0, flat.y)
+			# Flat against the cloth: a frayed edge, and what is under it.
+			var lie := Basis(Quaternion(Vector3.UP, out))
+			var size := float(hole[1]) * 1.5
+			var edge := Kit.cyl(_body, size * 1.3, 0.012, at + out * 0.001, shirt.darkened(0.3), 7)
+			edge.basis = lie.scaled(Vector3(1.0, 1.0, 1.35))
+			var bare := Kit.cyl(_body, size, 0.016, at + out * 0.002, skin.darkened(0.05), 7)
+			bare.basis = lie.scaled(Vector3(1.0, 1.0, 1.35))
+	if outfit == "casual" and not gilet and not tee:
 		Kit.box(_body, Vector3(0.2, 0.1, 0.05), Vector3(0, 0.16, -front - 0.01), shirt.darkened(0.18))   # hoodie pocket
-	if outfit == "pajamas":
+	if outfit == "pajamas" and not tee:
 		for i in 3:
 			Kit.ball(_body, 0.025, Vector3(0, 0.12 + 0.13 * i, -front - 0.005 + (0.03 + belly * 0.5) * i), Color("f4f6fb"), 6)
 	if tie:
-		Kit.box(_body, Vector3(0.07, 0.3, 0.03), Vector3(0, 0.27, -front + 0.01), Color("d6455b"))
+		var drop := -front + 0.01
+		if tee and heavy > 0.15:
+			drop = gut_at.z - gut_size.z * 0.93               # it lies on the belly
+		Kit.box(_body, Vector3(0.07, 0.3, 0.03), Vector3(0, 0.27, drop), Color("d6455b"))
 		Kit.box(_body, Vector3(0.1, 0.07, 0.035), Vector3(0, 0.45, -chest + 0.01), Color("d6455b"))
 	# Neck + head
 	Kit.cyl(_body, 0.08 + 0.03 * heavy, 0.1, Vector3(0, 0.53, 0), skin.darkened(0.08), 8)
+	if inked:
+		Kit.box(_body, Vector3(0.03, 0.06, 0.07), Vector3(0.082 + 0.03 * heavy, 0.535, 0.0), INK)      # something on the neck
 	_head = Kit.node(_body, Vector3(0, 0.56, 0), "Head")
 	Kit.ball(_head, 0.29, Vector3(0, 0.24, 0), skin, 12)
 	if heavy > 0.5:
@@ -199,14 +247,14 @@ func rebuild() -> void:
 		Kit.ball(_head, 0.06, Vector3(0, 0.64, 0.01), Color("fff5d6"), 8)
 	# Arms
 	var shoulder := chest + 0.07 + 0.03 * heavy
-	_arm_l = _limb(_body, Vector3(-shoulder, 0.42, 0), 0.34, 0.075 * limb, sleeve, skin)
-	_arm_r = _limb(_body, Vector3(shoulder, 0.42, 0), 0.34, 0.075 * limb, sleeve, skin)
+	_arm_l = _limb(_body, Vector3(-shoulder, 0.42, 0), 0.34, 0.075 * limb, sleeve, skin, tee, inked, -1.0)
+	_arm_r = _limb(_body, Vector3(shoulder, 0.42, 0), 0.34, 0.075 * limb, sleeve, skin, tee, inked, 1.0)
 	# Legs (thigh + shin so the character can sit)
 	var stance := 0.115 + 0.05 * heavy - 0.015 * slim
 	_leg_l = Kit.node(_rig, Vector3(-stance, 0.56, 0), "LegL")
 	_leg_r = Kit.node(_rig, Vector3(stance, 0.56, 0), "LegR")
-	_shin_l = _leg(_leg_l, pants, limb)
-	_shin_r = _leg(_leg_r, pants, limb)
+	_shin_l = _leg(_leg_l, pants, limb, skin, tee, inked, -1.0)
+	_shin_r = _leg(_leg_r, pants, limb, skin, tee, inked, 1.0)
 
 	_zzz = Label3D.new()
 	_zzz.text = "z Z z"
@@ -233,19 +281,54 @@ func _build_cig(at: Vector3) -> void:
 		Kit.ball(_smoke, 0.016 + 0.006 * i, Vector3.ZERO, Color(0.9, 0.9, 0.9, 0.4), 6)
 
 
-func _limb(parent: Node3D, pos: Vector3, length: float, radius: float, color: Color, hand: Color) -> Node3D:
+static func wears_tee(l: Dictionary) -> bool:
+	return str(l.get("wears", "")) == "tee"
+
+
+func _limb(parent: Node3D, pos: Vector3, length: float, radius: float, color: Color, hand: Color, short: bool = false, inked: bool = false, side: float = 1.0) -> Node3D:
+	## An arm. `short`: a T-shirt sleeve, and the rest of it bare (where tattoos show).
 	var pivot := Kit.node(parent, pos)
-	Kit.cyl(pivot, radius, length, Vector3(0, -length / 2.0, 0), color, 6)
+	if not short:
+		Kit.cyl(pivot, radius, length, Vector3(0, -length / 2.0, 0), color, 6)
+	else:
+		Kit.cyl(pivot, radius, length, Vector3(0, -length / 2.0, 0), hand, 6)
+		Kit.cyl(pivot, radius * 1.14, 0.12, Vector3(0, -0.06, 0), color, 6)
+		if inked:
+			# A sleeve of it on one arm, a couple of bands and an anchor on the other.
+			var r := radius * 1.04
+			if side < 0.0:
+				Kit.cyl(pivot, r, 0.13, Vector3(0, -0.2, 0), INK, 6)
+				Kit.cyl(pivot, r, 0.018, Vector3(0, -0.29, 0), INK, 6)
+				Kit.cyl(pivot, r * 1.01, 0.022, Vector3(0, -0.17, 0), hand, 6)
+				Kit.cyl(pivot, r * 1.01, 0.022, Vector3(0, -0.225, 0), hand, 6)
+			else:
+				Kit.cyl(pivot, r, 0.022, Vector3(0, -0.16, 0), INK, 6)
+				Kit.cyl(pivot, r, 0.022, Vector3(0, -0.2, 0), INK, 6)
+				Kit.box(pivot, Vector3(0.02, 0.085, 0.05), Vector3(radius * side, -0.265, 0), INK)
+				Kit.box(pivot, Vector3(0.02, 0.022, 0.09), Vector3(radius * side, -0.295, 0), INK)
 	Kit.ball(pivot, radius * 1.15, Vector3(0, -length - 0.02, 0), hand, 8)
 	return pivot
 
 
-func _leg(pivot: Node3D, color: Color, thick: float = 1.0) -> Node3D:
-	Kit.cyl(pivot, 0.095 * thick, 0.28, Vector3(0, -0.14, 0), color, 6)
+func _leg(pivot: Node3D, color: Color, thick: float = 1.0, skin: Color = Color.WHITE, boxers: bool = false, inked: bool = false, side: float = 1.0) -> Node3D:
+	## A leg. `boxers`: underwear to mid-thigh, bare below it, and nothing on the feet.
 	var knee := Kit.node(pivot, Vector3(0, -0.28, 0))
-	Kit.cyl(knee, 0.085 * thick, 0.24, Vector3(0, -0.12, 0), color, 6)
-	var shoe := Color("f4f6fb") if outfit != "pajamas" else Color("ff9ecb")
-	Kit.box(knee, Vector3(0.14 * thick, 0.08, 0.24), Vector3(0, -0.24, -0.04), shoe)
+	if not boxers:
+		Kit.cyl(pivot, 0.095 * thick, 0.28, Vector3(0, -0.14, 0), color, 6)
+		Kit.cyl(knee, 0.085 * thick, 0.24, Vector3(0, -0.12, 0), color, 6)
+		var shoe := Color("f4f6fb") if outfit != "pajamas" else Color("ff9ecb")
+		Kit.box(knee, Vector3(0.14 * thick, 0.08, 0.24), Vector3(0, -0.24, -0.04), shoe)
+		return knee
+	Kit.cyl(pivot, 0.092 * thick, 0.28, Vector3(0, -0.14, 0), skin, 6)
+	Kit.cyl(pivot, 0.118 * thick, 0.17, Vector3(0, -0.085, 0), color, 6, 0.104 * thick)       # the leg of the shorts, flared
+	for i in 3:
+		var a := TAU * (float(i) + 0.25) / 3.0
+		Kit.box(pivot, Vector3(0.02, 0.16, 0.02), Vector3(cos(a) * 0.112 * thick, -0.088, sin(a) * 0.112 * thick), color.lightened(0.55))   # stripes
+	Kit.cyl(knee, 0.082 * thick, 0.24, Vector3(0, -0.12, 0), skin, 6)
+	if inked and side > 0.0:
+		Kit.cyl(knee, 0.086 * thick, 0.06, Vector3(0, -0.1, 0), INK, 6)                      # a band round one calf
+		Kit.cyl(knee, 0.087 * thick, 0.014, Vector3(0, -0.1, 0), skin, 6)
+	Kit.box(knee, Vector3(0.13 * thick, 0.06, 0.23), Vector3(0, -0.25, -0.04), skin.darkened(0.05))     # bare feet
 	return knee
 
 

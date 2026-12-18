@@ -71,7 +71,7 @@ picture, 4 is the chunkiest) are in Settings.
 
 | | Looks like | Good at | Bad at | Habit |
 | --- | --- | --- | --- | --- |
-| Offermane (default) | Tall, very fat, bearded, a tooth missing | Eating: a bigger stomach, and food does more | Walking: slow, and it costs him | Drink |
+| Offermane (default) | Tall, very fat, bearded, tattooed, a tooth missing; always in boxer shorts and a T-shirt with holes in it | Eating: a bigger stomach, and food does more | Walking: slow, and it costs him | Drink |
 | The Manager | Slim, thin beard, thin black hair, a cigarette | Lying: +8% on everything; looks busy standing still | Walking costs more | Smoke, Drink, Weed |
 | Nass Boulette | Small, slim, bald | Fast; better in writing; easy to overlook | That voice: worse on every call; small stomach | None |
 | Cockpit | Tall, hair to his jaw, red eyes, a cigarette | Relaxing; nothing at the desk gets to him | Looks as busy as he is; slow to answer | Smoke, Weed |

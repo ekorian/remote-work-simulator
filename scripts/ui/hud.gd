@@ -848,8 +848,8 @@ func _rebuild_lists() -> void:
 		sp.tooltip_text = str(st.desc)
 		_buffs.add_child(sp)
 	if str(Game.home.outfit) != "casual":
-		var o: Dictionary = Home.OUTFITS[str(Game.home.outfit)]
-		var pl := UI.pill("Wearing: %s" % ("shirt" if str(Game.home.outfit) == "shirt" else "pajamas"), UI.BLUE, 11)
+		var o: Dictionary = Game.home.outfit_info(str(Game.home.outfit))
+		var pl := UI.pill("Wearing: %s" % str(o.short), UI.BLUE, 11)
 		pl.mouse_filter = Control.MOUSE_FILTER_STOP
 		pl.tooltip_text = str(o.hint)
 		_buffs.add_child(pl)

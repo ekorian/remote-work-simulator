@@ -1554,6 +1554,28 @@ func _characters() -> void:
 	# The five, as described.
 	var off: Dictionary = Db.characters.offermane.look
 	t.check(float(off.height) > 1.08 and float(off.build) >= 1.8 and int(off.beard) == 2 and bool(off.tooth_gap), "Offermane is tall, very fat, bearded and missing a tooth")
+	t.check(bool(off.tattoos) and Character.wears_tee(off), "and tattooed, in a T-shirt and boxer shorts")
+	# The rig builds everybody, in everything they could be wearing.
+	for id in Db.characters:
+		for outfit in Home.OUTFITS:
+			var doll := Character.new()
+			doll.set_look(Db.characters[id].look, str(outfit))
+			add_child(doll)
+			t.check(Kit.meshes_in(doll).size() >= 16, "the rig builds %s in '%s' (%d parts)" % [str(Db.characters[id].name), str(outfit), Kit.meshes_in(doll).size()])
+			remove_child(doll)
+			doll.free()
+	var plain_doll := Character.new()
+	plain_doll.set_look(off, "casual")
+	add_child(plain_doll)
+	var dressed := Kit.meshes_in(plain_doll).size()
+	plain_doll.set_look(off, "shirt")
+	t.check(Kit.meshes_in(plain_doll).size() == dressed + 2, "for Offermane, business on top is the same T-shirt with a tie over it")
+	var bare: Dictionary = off.duplicate()
+	bare.erase("tattoos")
+	plain_doll.set_look(bare, "casual")
+	t.check(Kit.meshes_in(plain_doll).size() < dressed, "and the tattoos are something the rig draws")
+	remove_child(plain_doll)
+	plain_doll.free()
 	var man: Dictionary = Db.characters.manager.look
 	t.check(float(man.height) < 1.0 and float(man.build) < 0.7 and int(man.beard) == 1 and bool(man.cig) and int(man.hair_color) == 0, "The Manager is shorter, slim, thin-bearded, black-haired, and smoking")
 	var nass: Dictionary = Db.characters.nass.look
@@ -1575,6 +1597,7 @@ func _characters() -> void:
 	# Your own: nobody in particular.
 	t.run("survivor", 801)
 	t.check(Game.character().traits.is_empty() and Game.needs.levels.is_empty() and Game.home.pockets.is_empty(), "a character of your own has no traits, no habits, and empty pockets")
+	t.check(str(Game.home.outfit_info("shirt").label) == str(Home.OUTFITS.shirt.label) and str(Game.home.options("wardrobe")[0].label) == "Hoodie and jeans", "and an ordinary wardrobe")
 	t.check(is_equal_approx(Game.factor("speed"), 1.0) and is_equal_approx(Game.factor("bluff"), 0.0) and is_equal_approx(Game.factor("window"), 1.0), "and every factor is neutral")
 	var plain := Game.deception.chance(50.0)
 	var plain_cost := Game.work.energy_cost("excuse")
@@ -1612,6 +1635,14 @@ func _characters() -> void:
 	var burger := Game.home.add_item("burger", "desk")
 	t.near(float(Game.home.bite_view(burger).energy), 4.0 * 1.25, "and food does more for him")
 	t.check(Game.factor("speed") < 0.9 and Game.factor("walk_cost") > 1.4, "but he is slow, and walking costs him")
+	# He owns one outfit. The wardrobe still does what it does; it is called something else.
+	var racks: Array = Game.home.options("wardrobe")
+	t.check(racks.size() == 3 and str(racks[0].label) == "T-shirt and boxers" and str(racks[1].label).contains("tie") and str(racks[2].label).contains("slept"), "his wardrobe is three ways of wearing the same thing")
+	t.check(str(racks[1].hint) == str(Home.OUTFITS.shirt.hint) and str(racks[2].hint) == str(Home.OUTFITS.pajamas.hint), "that do what anybody's would")
+	t.check(Game.home.use("wardrobe", "wear_shirt") and Game.home.outfit == "shirt" and str(Game.home.outfit_info("shirt").short) == "a tie", "he can put the tie on")
+	var in_tie := Game.deception.chance(50.0, ["video"])
+	Game.home.use("wardrobe", "wear_casual")
+	t.near(in_tie - Game.deception.chance(50.0, ["video"]), 9.0, "and it helps on camera exactly as a shirt would")
 	t.check(str(Home.TIMED.lounge.label) != "" and Game.home._timed_hint("lounge") != "", "leisure hints still read")
 	# Saved and loaded.
 	Game.needs.levels.drink = 33.0
