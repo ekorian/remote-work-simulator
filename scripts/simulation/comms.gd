@@ -785,7 +785,7 @@ func join(mid: String, via_phone: bool = false) -> bool:
 	m.state = "live"
 	var beats := Dialogue.build(m)
 	live_call = {
-		"mid": mid, "beats": beats, "i": 0, "phone": via_phone, "wing": false,
+		"mid": mid, "beats": beats, "i": 0, "phone": via_phone, "wing": false, "sig": false,
 		"per": maxi(2, int(float(m.dur) / float(maxi(1, beats.size())))),
 	}
 	_skip_beats()
@@ -883,6 +883,12 @@ func call_choices() -> Array:
 			"a": "delegate_colleague", "wing": wing,
 			"ok": {"susp": -1, "ill": 2, "say": "%s: %s" % [Game.npcs.first_name(wing), Game.social.line_for(wing, "wingman")]},
 		})
+	# Everybody has one thing they say to anything. It works once a meeting.
+	var sig: Dictionary = Game.character().get("signature", {})
+	if not sig.is_empty() and not casual and not bool(live_call.get("sig", false)):
+		var own: Dictionary = sig.duplicate(true)
+		own["signature"] = true
+		out.append(own)
 	var stranger := Game.npcs.kind(str(m.get("who", ""))) == "stranger"
 	if not bool(m.get("no_dodge", false)) and not bool(b.get("no_excuse", false)) and not stranger:
 		out.append({"t": "Bail out with an excuse...", "a": "excuse", "excuse": true, "ok": {"end": true}, "ko": {"rel": -3} if casual else {"susp": 8}})
@@ -908,6 +914,8 @@ func call_choose(idx: int, excuse_id: String = "") -> Dictionary:
 		res["bailed"] = true
 	if c.has("wing"):
 		live_call.wing = true
+	if c.has("signature"):
+		live_call.sig = true
 	_call_step(res)
 	return res
 
@@ -941,7 +949,7 @@ func _call_step(res: Dictionary) -> void:
 			Game.bump("slack_min", per)          # chatting on company time is not work
 	else:
 		Game.bump("pretend_min", per)
-		Game.stats.add("health", -Cfg.BEAT_HP * float(Game.diff().stress), "Meeting fatigue")
+		Game.stats.add("health", -Cfg.BEAT_HP * float(Game.diff().stress) * Game.factor("meeting_hp"), "Meeting fatigue")
 	if not in_call():
 		res.end = true
 		return

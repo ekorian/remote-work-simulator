@@ -31,6 +31,7 @@ func _ready() -> void:
 	_colleague_calls()
 	_junk_food()
 	_characters()
+	_quirks()
 	_habits()
 	_guidance()
 	_town()
@@ -1527,7 +1528,7 @@ func _characters() -> void:
 	for id in ["offermane", "manager", "nass", "cockpit", "moritz", "fintech"]:
 		t.check(Db.characters.has(id), "character '%s' exists" % id)
 	t.check(Db.character_order()[0] == GameManager.DEFAULT_CHARACTER, "the default comes first in the picker")
-	var known := ["speed", "walk_cost", "stomach", "food", "leisure", "bluff", "call_bluff", "chat_bluff", "energy_cost", "work_hp", "desk_drain", "ill_decay", "window", "absent", "cash"]
+	var known := ["speed", "walk_cost", "stomach", "food", "leisure", "bluff", "call_bluff", "chat_bluff", "energy_cost", "work_hp", "desk_drain", "ill_decay", "window", "absent", "cash", "meeting_hp", "tidy", "mess"]
 	for id in Db.characters:
 		var c: Dictionary = Db.characters[id]
 		t.check(str(c.name) != "" and str(c.tagline) != "" and str(c.blurb) != "", "character:%s has a name, a line and a description" % id)
@@ -1585,7 +1586,7 @@ func _characters() -> void:
 	var mor: Dictionary = Db.characters.moritz.look
 	t.check(float(mor.height) < 0.9 and Character.HAIR_STYLES[int(mor.hair)] == "Shaved", "Moritz is small and bald")
 	var bro: Dictionary = Db.characters.fintech.look
-	t.check(is_equal_approx(float(bro.height), 1.2) and is_equal_approx(float(bro.build), 0.4) and Character.BEARDS[int(bro.beard)] == "Stubble" and int(bro.hair_color) == 0, "The Fintech Bro is as tall and as thin as the rig goes, dark-haired, with stubble")
+	t.check(Character.stature(bro) > Character.stature(off) and float(bro.legs) > 1.2 and is_equal_approx(float(bro.build), 0.4) and Character.BEARDS[int(bro.beard)] == "Stubble" and int(bro.hair_color) == 0, "The Fintech Bro is the tallest of them, mostly leg, as thin as the rig goes, dark-haired, with stubble")
 	var habit_sheet := {
 		"offermane": ["drink"], "manager": ["drink", "smoke", "weed"], "nass": [], "cockpit": ["smoke", "weed"],
 		"moritz": ["drink", "smoke"], "fintech": ["coke", "drink", "smoke", "weed"],
@@ -1650,6 +1651,178 @@ func _characters() -> void:
 	var snap := Game.save_state()
 	t.run("survivor", 802)
 	t.check(Game.load_state(snap) and Game.character().id == "offermane" and is_equal_approx(Game.needs.level("drink"), 33.0) and is_equal_approx(Game.needs.drunk, 1.5), "who you are and how you are survives a save")
+
+
+func _quirks() -> void:
+	t.section("characters: what is odd about each of them")
+	var h := Game.home
+	var known := ["eats_rubbish", "smoke_cover", "pocket_luck", "portfolio"]
+	var odd := 0
+	for id in Db.characters:
+		var c: Dictionary = Db.characters[id]
+		for q in c.quirks:
+			t.check(str(q) in known, "character:%s quirk '%s' is something the game does" % [id, str(q)])
+		t.check(c.mutters.size() >= 5, "character:%s has things to say to nobody (%d)" % [id, c.mutters.size()])
+		var sig: Dictionary = c.signature
+		t.check(not sig.is_empty() and str(sig.t) != "", "character:%s has something they say to anything" % id)
+		_check_choices([sig], "character:%s signature" % id)
+		t.check(sig.has("p") and str(sig.ok.get("say", "")) != "" and str(sig.ko.get("say", "")) != "" and float(sig.ko.get("susp", 0)) > 0.0, "character:%s signature can land or not, and somebody answers either way" % id)
+		if not c.quirks.is_empty() or c.traits.has("meeting_hp") or c.traits.has("tidy"):
+			odd += 1
+	t.check(odd == Db.characters.size(), "every one of them does something nobody else does (%d of %d)" % [odd, Db.characters.size()])
+	t.check(Db.foods.has("meatball") and Db.characters.nass.kit == ["meatball"], "Nass Boulette carries a boulette")
+	t.check(Character.stature(Db.characters.fintech.look) > Character.height_of(Db.characters.fintech.look) and is_equal_approx(Character.stature(Db.characters.nass.look), 0.86), "long legs make somebody taller than their height says")
+	# Offermane will eat the wrapper.
+	t.run_as("offermane", "survivor", 851)
+	t.at_work(600)
+	t.check(Game.quirk("eats_rubbish") and not Game.quirk("portfolio"), "a quirk is yours or it is not")
+	var bar := h.add_item("candy_bar", "hand", true)
+	h.hold(str(bar.id))
+	Game.stats.values.energy = 50.0
+	var view := h.bite_view(bar)
+	t.check(bool(bar.trash) and bool(view.ok) and bool(view.rubbish) and is_equal_approx(float(view.energy), Home.RUBBISH_ENERGY), "to Offermane a wrapper is a snack")
+	var n := h.items.size()
+	var res := h.eat(str(bar.id))
+	t.check(bool(res.ok) and bool(res.done) and h.items.size() == n - 1 and h.held == "" and h.rubbish() == 0, "he eats it, and it is gone")
+	t.near(Game.stats.get_value("energy"), 50.0 + Home.RUBBISH_ENERGY, "for a little energy")
+	t.check(int(Game.week.rubbish_eaten) == 1 and int(Game.week.worked_min) == 0, "it is counted, and it is not work")
+	var duck := h.add_item("rubber_duck", "hand")
+	t.check(not bool(h.bite_view(duck).ok), "he draws the line at the duck")
+	h.things.fullness = h.stomach() - 1.0
+	t.check(not bool(h.bite_view(h.add_item("chips", "", true)).ok), "and at being full")
+	t.run("survivor", 851)
+	t.check(not bool(h.bite_view(h.add_item("candy_bar", "", true)).ok), "nobody else eats rubbish")
+	# For The Manager a cigarette is a meeting.
+	t.run_as("manager", "survivor", 852)
+	t.at_work(600)
+	Game.presence.set_at_desk(false)
+	Game.presence.last_input = -999
+	Game.presence.update()
+	t.check(Game.presence.absent(), "away from the desk with no story")
+	var pack := str(h.pockets[0])
+	h.draw(pack)
+	h.eat(pack)
+	t.check(Game.presence.covered() and not Game.presence.absent() and Game.presence.cover_until == Game.time.now() + Needs.SMOKE_BREAK, "one cigarette, and for five minutes nobody asks")
+	Game.time.advance(Needs.SMOKE_BREAK + 1)
+	t.check(Game.presence.absent(), "then they do")
+	Game.time.phase = "evening"
+	Game.time.minute = 1100.0
+	var until := Game.presence.cover_until
+	h.eat(pack)
+	t.check(Game.presence.cover_until == until, "in the evening it is only a cigarette")
+	t.run_as("moritz", "survivor", 852)
+	t.at_work(600)
+	Game.presence.set_at_desk(false)
+	Game.presence.last_input = -999
+	Game.presence.update()
+	h.draw(str(h.pockets[2]))
+	h.eat(h.held)
+	t.check(int(Game.week.smoked) == 1 and Game.presence.absent(), "and for anybody else it is always only a cigarette")
+	# Moritz and his bin.
+	Game.stats.values.health = 50.0
+	for i in Home.TIDY_MAX + 2:
+		h.bin(str(h.add_item("candy_bar", "", true).id))
+	t.near(Game.stats.get_value("health"), 50.0 + 3.0 * float(Home.TIDY_MAX + 2), "every piece of rubbish he bins does him three times the good, with no limit")
+	h.add_item("candy_bar", "", true)
+	h.add_item("chips", "", true)
+	Game.stats.values.health = 50.0
+	h._morning_mess()
+	t.near(Game.stats.get_value("health"), 50.0 - 4.0, "and two pieces left out overnight cost him four")
+	# Nass and meetings.
+	t.run_as("nass", "survivor", 853)
+	t.at_work(569)
+	t.check(h.pockets.size() == 1 and str(h.item(str(h.pockets[0])).food) == "meatball", "he starts with the meatball")
+	Game.comms.add_meeting({"title": "Daily Standup", "start": 570, "dur": 15, "script": "standup", "mandatory": true})
+	Game.time.advance(2)
+	Game.comms.join(str(Game.comms.ringing().id), false)
+	Game.stats.values.health = 80.0
+	var sig_at := -1
+	var list := Game.comms.call_choices()
+	for i in list.size():
+		if bool(list[i].get("signature", false)):
+			sig_at = i
+	t.check(sig_at >= 0 and str(list[sig_at].t) == str(Db.characters.nass.signature.t), "in a meeting his own answer is on offer")
+	var said := Game.comms.call_choose(sig_at)
+	t.check(bool(said.done) and str(said.say) != "", "he gives it, and somebody responds (%s)" % str(said.say))
+	t.near(80.0 - Game.stats.get_value("health"), Cfg.BEAT_HP * 0.5, "and the question cost him half what it costs anybody else", 0.3)
+	var again := false
+	for c in Game.comms.call_choices():
+		if bool(c.get("signature", false)):
+			again = true
+	t.check(Game.comms.in_call() and not again, "it only works once a meeting")
+	Game.comms.call_end()
+	t.run("survivor", 853)
+	t.at_work(569)
+	Game.comms.add_meeting({"title": "Daily Standup", "start": 570, "dur": 15, "script": "standup", "mandatory": true})
+	Game.time.advance(2)
+	Game.comms.join(str(Game.comms.ringing().id), false)
+	var plain := true
+	for c in Game.comms.call_choices():
+		if bool(c.get("signature", false)):
+			plain = false
+	t.check(plain, "somebody of your own making has no such answer")
+	Game.comms.call_end()
+	# Cockpit and his pockets.
+	t.run_as("cockpit", "survivor", 854)
+	t.check(h.pockets.size() == 3, "Cockpit starts with his kit and one thing he cannot account for")
+	var found := h.item(str(h.pockets[2]))
+	t.check(not Game.needs.is_vice(h.food(found)) and h.fits_pocket(found) != "Nothing to put away", "it is a real thing (%s)" % h.item_name(found))
+	t.run_as("cockpit", "survivor", 854)
+	t.check(str(h.item(str(h.pockets[2])).food) == str(found.food), "the same run finds the same thing")
+	Game.time.phase = "evening"
+	Game.time.minute = 1300.0
+	Game.sleep()
+	t.check(h.pockets.size() == 4, "and there is another one in the morning")
+	while h.pockets.size() < Home.POCKETS:
+		h.pockets.append(str(h.add_item("donut", "").id))
+	h._pocket_find()
+	t.check(h.pockets.size() == Home.POCKETS, "unless his pockets are full")
+	t.run_as("offermane", "survivor", 854)
+	t.check(h.pockets.size() == 2, "nobody else finds anything")
+	# The Fintech Bro and his portfolio.
+	t.run_as("fintech", "survivor", 855)
+	t.at_work(1019)
+	Game.economy.money = 400
+	var move := Game.economy.portfolio()
+	t.check(move != 0 and move >= -80 and move <= 100 and Game.economy.money == 400 + move, "at five his money moves by itself, between a fifth down and a quarter up (%+d)" % move)
+	Game.economy.money = 400
+	t.check(Game.economy.portfolio() == move, "the same day moves it the same way")
+	var ups := 0
+	for d in 5:
+		Game.time.day = d
+		Game.economy.money = 400
+		if Game.economy.portfolio() > 0:
+			ups += 1
+	Game.time.day = 0
+	t.check(ups >= 1 and ups <= 5, "some days up (%d of 5)" % ups)
+	Game.economy.money = 0
+	t.check(Game.economy.portfolio() == 0, "nothing in, nothing out")
+	t.run_as("moritz", "survivor", 855)
+	Game.economy.money = 400
+	t.check(Game.economy.portfolio() == 0 and Game.economy.money == 400, "nobody else has a portfolio")
+	# Things said to nobody.
+	t.run_as("cockpit", "survivor", 856)
+	var heard := {}
+	var times := 0
+	for minute in range(540, 1020):
+		var line := Game.mutter_line(minute)
+		if line != "":
+			times += 1
+			heard[line] = true
+			t.check(line in Db.characters.cockpit.mutters, "what he says is his to say")
+	t.check(times >= 1 and times <= 14, "over a working day he talks to himself now and then (%d times)" % times)
+	t.check(Game.mutter_line(700) == Game.mutter_line(700), "and the same minute brings the same remark")
+	var week := 0
+	for minute in range(0, 1440 * 5):
+		if Game.mutter_line(minute) != "":
+			week += 1
+	t.check(week >= 30 and week <= 130, "about once every hour and a half (%d in a week)" % week)
+	t.run("survivor", 856)
+	var silent := true
+	for minute in range(540, 1020):
+		if Game.mutter_line(minute) != "":
+			silent = false
+	t.check(silent, "a character of your own keeps their thoughts to themselves")
 
 
 func _habits() -> void:
@@ -2263,11 +2436,14 @@ func _town() -> void:
 	Game.time.day = 1
 	t.check(h.shop_stock("mart") != monday, "tomorrow's shelf is different")
 	Game.time.day = 0
-	Game.economy.money = 20
-	var what0 := str(h.shop_stock("diner")[0])
+	Game.economy.money = 60
+	var what0 := ""
+	for on_shelf in h.shop_stock("diner"):
+		if what0 == "" and not str(Db.foods[on_shelf].model) in ["pizza_box", "drumsticks", "popcorn"]:
+			what0 = str(on_shelf)                 # something that will go in a pocket
 	var cost := h.price_of(what0)
 	var got := h.buy("diner", what0)
-	t.check(not got.is_empty() and h.held == str(got.id) and Game.economy.money == 20 - cost, "buying costs money and puts it in your hand")
+	t.check(not got.is_empty() and h.held == str(got.id) and Game.economy.money == 60 - cost, "buying costs money and puts it in your hand")
 	var second := h.buy("diner", what0)
 	t.check(not second.is_empty() and h.held == str(second.id) and str(got.id) in h.pockets, "buying again pockets the first one")
 	Game.economy.money = 0

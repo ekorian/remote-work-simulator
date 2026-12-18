@@ -12,6 +12,7 @@ signal workday_ended(report: Dictionary)
 signal run_ended(result: Dictionary)
 
 const SAVE_VERSION := 6
+const MUTTER_EVERY := 95           ## game minutes, on average, between things said to nobody
 const DEFAULT_CHARACTER := "offermane"
 ## Traits that are added up; every other trait is a multiplier.
 const FLAT_TRAITS := ["bluff", "call_bluff", "chat_bluff"]
@@ -152,7 +153,12 @@ func character() -> Dictionary:
 	var id := str(player.get("character", ""))
 	if Db.characters.has(id):
 		return Db.characters[id]
-	return {"id": "", "name": player_name(), "habits": player.get("habits", []), "traits": {}, "kit": player.get("kit", []), "story": [], "voice": ""}
+	return {"id": "", "name": player_name(), "habits": player.get("habits", []), "traits": {}, "kit": player.get("kit", []), "story": [], "voice": "", "quirks": [], "signature": {}, "mutters": []}
+
+
+func quirk(id: String) -> bool:
+	## Something only this character does (CharacterDef.quirks).
+	return id in character().get("quirks", [])
 
 
 func factor(key: String) -> float:
@@ -230,7 +236,7 @@ func _blank_stats() -> Dictionary:
 		"calls_taken": 0, "calls_dodged": 0, "colleagues_ignored": 0, "snitched": 0,
 		"favours_called": 0, "small_talk": 0, "gifts": 0, "tipoffs": 0, "tasks_lost": 0,
 		"junk_eaten": 0, "bites": 0, "binned": 0, "bought": 0, "outside_min": 0, "spotted": 0,
-		"smoked": 0, "drunk": 0, "toked": 0, "snorted": 0,
+		"smoked": 0, "drunk": 0, "toked": 0, "snorted": 0, "rubbish_eaten": 0,
 	}
 
 
@@ -246,11 +252,33 @@ func bump(key: String, amount: float = 1.0) -> void:
 
 func after_minute(phase_before: String) -> void:
 	## Called by the TimeManager at the end of every tick.
+	_mutter()
 	if phase_before == "work" and time.minute >= Cfg.WORK_END:
 		_end_workday()
 	elif time.phase == "evening" and time.minute >= TimeManager.LATEST_BEDTIME:
 		Bus.toast.emit("You passed out mid-scroll. Terrible sleep.", "warn")
 		sleep()
+
+
+func mutter_line(at: int) -> String:
+	## What this character says to nobody at this minute ("" most minutes).
+	## Decided by the minute and the run, so it never moves the dice anything
+	## else is rolled on.
+	var lines: Array = character().get("mutters", [])
+	if lines.is_empty():
+		return ""
+	var roll := absi(hash([rng.seed, at, "mutter"]))
+	if roll % MUTTER_EVERY != 0:
+		return ""
+	return str(lines[int(roll / float(MUTTER_EVERY)) % lines.size()])
+
+
+func _mutter() -> void:
+	if not time.running() or comms.in_call() or bool(time.hold):
+		return
+	var line := mutter_line(time.now())
+	if line != "":
+		Bus.toast.emit("You, to nobody: \"%s\"" % line, "info")
 
 
 func _end_workday() -> void:
@@ -269,6 +297,7 @@ func _end_workday() -> void:
 		rep.verdict = "%s left the office thinking about lunch, not you." % boss
 	if not time.running():
 		return
+	economy.portfolio()
 	economy.pay_salary(int(rep.salary))
 	rep.susp_end = stats.values.susp
 	reports.append(rep)

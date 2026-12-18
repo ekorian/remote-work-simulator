@@ -54,6 +54,7 @@ const SMOKE_HEALTH := 0.6        ## health a cigarette costs anybody
 const COKE_PER_MINUTE := 1.1     ## how far a minute's worth of buzz fills the Coke bar
 const BUZZ_MAX := 120            ## minutes
 const COMEDOWN := 9.0            ## energy it takes back when it wears off
+const SMOKE_BREAK := 5           ## minutes of cover a cigarette buys somebody for whom it is a meeting
 
 const STATES := {
 	"tipsy": {"name": "Tipsy", "desc": "Dutch courage: +5% on lies. Leisure does 10% more.", "good": true},
@@ -314,6 +315,12 @@ func take(def: Dictionary, share: float) -> void:
 		_fill("smoke", smoke)
 		Game.stats.add("health", -SMOKE_HEALTH * smoke / 34.0, label)
 		Game.bump("smoked")
+		if smoke >= 30.0 and Game.quirk("smoke_cover") and Game.time.in_work_hours():
+			# A whole cigarette, smoked by somebody who can make it look like a meeting.
+			Game.presence.grant_cover(SMOKE_BREAK, "smoke break")
+			if not Game.flag("smoke_break_told"):
+				Game.set_flag("smoke_break_told")
+				Bus.toast.emit("A cigarette is a meeting, as far as anybody can prove. %d minutes in which nobody asks where you are." % SMOKE_BREAK, "good")
 	if booze > 0.0:
 		_fill("drink", booze * DRINK_PER_UNIT)
 		drunk += booze

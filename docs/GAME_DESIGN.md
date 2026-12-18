@@ -34,6 +34,21 @@ perhaps a habit.
 | Moritz | Energy costs x0.75, time to answer x1.15; leisure x0.85, stomach x0.85 | Drink, Smoke | Two cans of beer and a pack |
 | The Fintech Bro | +10% on lies on any call, speed x1.1, $180 extra on Monday; -4% on lies by message, stomach x0.65, leisure x0.8 | Smoke, Drink, Weed, Coke | A pack, a can, a joint and a little bag |
 
+Each of them also does one thing nobody else does, wears something nobody
+asked about, and has an answer to anything that works once a meeting:
+
+| | Only they | Also | In any meeting, once |
+| --- | --- | --- | --- |
+| Offermane | Eats rubbish: a wrapper or a can in his hand is +2 Energy and one thing less to bin | A fly, and crumbs in the beard | Eats into the microphone until they move on |
+| The Manager | A cigarette is a meeting: each one smoked in work hours is five minutes of cover | Sunglasses indoors, a gold chain, a spare cigarette behind each ear | "Let's take that offline." |
+| Nass Boulette | People keep his meetings short: each question costs half the Health | A clothes peg on his nose, a head that shines, a meatball in his pocket | Answers in full, through his nose |
+| Cockpit | Every morning there is something in his pocket he cannot account for | A pilot's cap, and a slight list to one side | "This is your captain speaking." |
+| Moritz | Binning rubbish does him three times the good with no daily limit; rubbish left overnight costs him double | A stopwatch round his neck, three pens, socks in sandals | "That is not on the agenda." |
+| The Fintech Bro | The portfolio: at 17:00 his money moves by itself, between a fifth down and a quarter up | Earbuds, a conference lanyard, legs a quarter longer than anybody's | "What if this was an app?" |
+
+About once every hour and a half of game time your character says something
+to nobody, as a line at the top of the screen. It means nothing.
+
 Height is real: a tall character's eyes are higher, a short one's lower. Each
 of the six has a voice of their own, heard when they answer on a call. A
 character of your own has no traits.

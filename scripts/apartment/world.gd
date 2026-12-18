@@ -570,7 +570,7 @@ func use_held() -> void:
 		if Game.home.fidget(held.item_id):
 			player.bite()
 		return
-	if bool(it.trash):
+	if bool(it.trash) and not bool(Game.home.bite_view(it).get("rubbish", false)):
 		Bus.toast.emit("Rubbish. Throw it at a bin (Q), or carry it to the kitchen.", "info")
 		return
 	var def := Game.home.food(it)
@@ -889,6 +889,12 @@ func _process(delta: float) -> void:
 	if view != "play":
 		# The menu camera drifts a little, so the room feels lived in.
 		var drift := Vector3(sin(_t * 0.23) * 0.12, sin(_t * 0.31) * 0.04, cos(_t * 0.19) * 0.1) if view == "menu" else Vector3.ZERO
+		if view == "setup":
+			# Whoever is being looked at, all of them: a tall one from further back.
+			var tall := maxf(1.6, player.body.top())
+			var ahead := -player.global_transform.basis.z
+			_stage_at = player.global_position + Vector3(0, tall * 0.54, 0)
+			_stage_from = player.global_position + ahead * (2.1 + tall * 0.72) + Vector3(0, tall * 0.7, 0)
 		stage.global_position = _stage_from + drift
 		stage.look_at(_stage_at, Vector3.UP)
 	elif live and (Game.stats.has_buff("wired") or Game.needs.shaking()) and not _at_desktop and bool(Prefs.get_v("shake")):

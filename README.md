@@ -69,6 +69,8 @@ picture, 4 is the chunkiest) are in Settings.
 
 **Who you are.** Six people to play as, or one you put together yourself:
 
+![Offermane, The Manager, Nass Boulette, Cockpit, Moritz and The Fintech Bro](docs/screenshots/lineup.png)
+
 | | Looks like | Good at | Bad at | Habit |
 | --- | --- | --- | --- | --- |
 | Offermane (default) | Tall, very fat, bearded, tattooed, a tooth missing; always in boxer shorts and a T-shirt with holes in it | Eating: a bigger stomach, and food does more | Walking: slow, and it costs him | Drink |
@@ -77,6 +79,12 @@ picture, 4 is the chunkiest) are in Settings.
 | Cockpit | Tall, hair to his jaw, red eyes, a cigarette | Relaxing; nothing at the desk gets to him | Looks as busy as he is; slow to answer | Smoke, Weed |
 | Moritz | Small, bald, glasses | Efficient: lies cost less Energy; more time to answer | Cannot relax | Drink, Smoke |
 | The Fintech Bro | Very tall, very thin, dark hair, stubble, a gilet | Calls: +10% on lies out loud; starts with $180 more; fast | Worse by message; small stomach; cannot relax | Smoke, Drink, Weed, Coke |
+
+Each of them is odd in a way that matters. Offermane will eat the wrapper.
+For The Manager a cigarette counts as a meeting. Nass's voice ends meetings
+early. Cockpit wakes up with things in his pockets. Moritz gets his joy from a
+bin. The Fintech Bro has a portfolio. Each has one answer that works on any
+question, once a meeting, and each talks to himself.
 
 A **habit** is a bar under your stats that falls all day. Let it run low and
 lies land worse, you cannot relax properly and Energy leaks; let it run out

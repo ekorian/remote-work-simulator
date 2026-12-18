@@ -9,7 +9,7 @@ const HAIR_STYLES := ["Short", "Bun", "Long", "Mohawk", "Bald", "Cap", "Curly", 
 const SHIRTS := [Color("4fb3ff"), Color("ff8c5a"), Color("5ad17a"), Color("b48cff"), Color("ffd166"), Color("ff5d73"), Color("5ad1c8"), Color("8a86a8"), Color("e6ebf4")]
 const PANTS := [Color("3a4a78"), Color("2f2f3a"), Color("6b5a44"), Color("4a6b52"), Color("7a3d4f"), Color("c9c4e6"), Color("c9b48a")]
 
-const ACCESSORIES := ["None", "Glasses", "Headphones", "Beanie", "Bow tie"]
+const ACCESSORIES := ["None", "Glasses", "Headphones", "Beanie", "Bow tie", "Sunglasses"]
 const BEARDS := ["None", "Thin", "Full", "Stubble"]
 const BUILDS := {"Slim": 0.45, "Average": 1.0, "Heavy": 1.5, "Very heavy": 2.0}
 const HEIGHTS := {"Short": 0.87, "Average": 1.0, "Tall": 1.12}
@@ -20,6 +20,8 @@ const INK := Color("2c4656")       ## tattoos: the blue-green that black ink goe
 ## vest (a padded gilet over the shirt), tattoos, and wears: "tee" for somebody
 ## who is always in a T-shirt with holes in it and boxer shorts, whatever the
 ## wardrobe says (business on top is then a tie over the T-shirt).
+## Oddities: legs (1 = ordinary, 1.25 = all leg), hat ("pilot"), fly, crumbs,
+## spare_cigs, chain, peg, shine, sway, stopwatch, pens, sandals, earbuds, lanyard.
 const DEFAULT_LOOK := {"name": "Alex", "skin": 1, "hair": 0, "hair_color": 1, "shirt": 0, "pants": 0, "accessory": 0}
 
 var look: Dictionary = DEFAULT_LOOK.duplicate()
@@ -45,6 +47,9 @@ var _blink := 0.0
 var _eyes: Array = []
 var _lids := 1.0              ## how far the eyes open: red eyes do not open all the way
 var _smoke: Node3D            ## what rises off a cigarette, if there is one
+var _fly: Node3D              ## something that lives on this person
+var _legs := 1.0              ## how much longer than ordinary the legs are
+var _hip := 0.56              ## how far off the floor that puts the rest
 
 
 func _ready() -> void:
@@ -72,6 +77,17 @@ static func height_of(l: Dictionary) -> float:
 	return clampf(float(l.get("height", 1.0)), 0.8, 1.2)
 
 
+static func stature(l: Dictionary) -> float:
+	## How tall this person stands next to an ordinary one: height, and legs.
+	var legs := clampf(float(l.get("legs", 1.0)), 0.8, 1.35)
+	return height_of(l) * (1.0 + 0.52 * (legs - 1.0) / 1.65)
+
+
+func top() -> float:
+	## Where the top of the head is, in metres, standing.
+	return (_hip + 1.1) * height_of(look) + (0.12 if str(look.get("hat", "")) != "" else 0.0)
+
+
 static func build_of(l: Dictionary) -> float:
 	return clampf(float(l.get("build", 1.0)), 0.4, 2.0)
 
@@ -82,6 +98,9 @@ func rebuild() -> void:
 		c.queue_free()
 	_eyes.clear()
 	_smoke = null
+	_fly = null
+	_legs = clampf(float(look.get("legs", 1.0)), 0.8, 1.35)
+	_hip = 0.56 + 0.52 * (_legs - 1.0)
 	var skin: Color = SKINS[int(look.skin) % SKINS.size()]
 	var hair_c: Color = HAIR_COLORS[int(look.hair_color) % HAIR_COLORS.size()]
 	var shirt: Color = SHIRTS[int(look.shirt) % SHIRTS.size()]
@@ -120,7 +139,7 @@ func rebuild() -> void:
 
 	_rig = Kit.node(self, Vector3.ZERO, "Rig")
 	_rig.scale = Vector3.ONE * height_of(look)
-	_body = Kit.node(_rig, Vector3(0, 0.56, 0), "Body")
+	_body = Kit.node(_rig, Vector3(0, _hip, 0), "Body")
 	# Torso. A gilet covers it and leaves the sleeves showing.
 	var gilet := bool(look.get("vest", false)) and outfit == "casual" and not tee
 	if gilet:
@@ -230,6 +249,11 @@ func rebuild() -> void:
 			Kit.box(_head, Vector3(0.12, 0.09, 0.02), Vector3(0.105 * sx, 0.26, -0.285), Color(0.75, 0.9, 1.0, 0.45), 0.2)
 			Kit.box(_head, Vector3(0.14, 0.018, 0.022), Vector3(0.105 * sx, 0.31, -0.286), Color("2b2542"))
 		Kit.box(_head, Vector3(0.07, 0.016, 0.02), Vector3(0, 0.275, -0.286), Color("2b2542"))
+	elif acc == 5:    # sunglasses, indoors
+		for sx in [-1.0, 1.0]:
+			Kit.box(_head, Vector3(0.135, 0.085, 0.03), Vector3(0.105 * sx, 0.262, -0.283), Color("15131f"), 0.25)
+			Kit.box(_head, Vector3(0.03, 0.02, 0.26), Vector3(0.275 * sx, 0.28, -0.15), Color("15131f"))
+		Kit.box(_head, Vector3(0.08, 0.02, 0.025), Vector3(0, 0.285, -0.285), Color("15131f"))
 	elif acc == 2:    # headphones
 		Kit.box(_head, Vector3(0.66, 0.05, 0.08), Vector3(0, 0.54, 0.0), Color("2b2542"))
 		for sx in [-1.0, 1.0]:
@@ -240,6 +264,7 @@ func rebuild() -> void:
 			Kit.box(_body, Vector3(0.09, 0.08, 0.03), Vector3(0.055 * sx, 0.47, -chest), Color("d6455b"))
 		Kit.box(_body, Vector3(0.035, 0.045, 0.035), Vector3(0, 0.47, -chest - 0.005), Color("a8324a"))
 	_build_hair(hair_c)
+	_build_oddities(skin, hips, chest)
 	if acc == 3:      # beanie, over whatever hair there is
 		var beanie := Kit.dome(_head, 0.325, Vector3(0, 0.3, 0.01), Color("ff8c5a"), 12)
 		beanie.rotation_degrees.x = 6
@@ -251,8 +276,8 @@ func rebuild() -> void:
 	_arm_r = _limb(_body, Vector3(shoulder, 0.42, 0), 0.34, 0.075 * limb, sleeve, skin, tee, inked, 1.0)
 	# Legs (thigh + shin so the character can sit)
 	var stance := 0.115 + 0.05 * heavy - 0.015 * slim
-	_leg_l = Kit.node(_rig, Vector3(-stance, 0.56, 0), "LegL")
-	_leg_r = Kit.node(_rig, Vector3(stance, 0.56, 0), "LegR")
+	_leg_l = Kit.node(_rig, Vector3(-stance, _hip, 0), "LegL")
+	_leg_r = Kit.node(_rig, Vector3(stance, _hip, 0), "LegR")
 	_shin_l = _leg(_leg_l, pants, limb, skin, tee, inked, -1.0)
 	_shin_r = _leg(_leg_r, pants, limb, skin, tee, inked, 1.0)
 
@@ -279,6 +304,85 @@ func _build_cig(at: Vector3) -> void:
 	_smoke = Kit.node(cig, Vector3(0, 0.18, 0), "Smoke")
 	for i in 3:
 		Kit.ball(_smoke, 0.016 + 0.006 * i, Vector3.ZERO, Color(0.9, 0.9, 0.9, 0.4), 6)
+
+
+func _build_oddities(skin: Color, hips: float, chest: float) -> void:
+	## The things about a person that nobody asked for.
+	var gold := Color("e0b84a")
+	var white := Color("f6f1e4")
+	var front := func(y: float) -> float: return -lerpf(hips, chest, clampf(y / 0.5, 0.0, 1.0))
+	if str(look.get("hat", "")) == "pilot":
+		# A peaked cap that used to belong to an airline.
+		var navy := Color("243056")
+		Kit.cyl(_head, 0.3, 0.1, Vector3(0, 0.5, 0.01), navy, 12)
+		var crown := Kit.cyl(_head, 0.36, 0.06, Vector3(0, 0.575, 0.0), navy, 12, 0.33)
+		crown.rotation.x = -0.14
+		Kit.box(_head, Vector3(0.34, 0.03, 0.2), Vector3(0, 0.455, -0.33), Color("15131f")).rotation.x = 0.2
+		Kit.cyl(_head, 0.302, 0.03, Vector3(0, 0.47, 0.01), gold, 12)
+		Kit.box(_head, Vector3(0.09, 0.07, 0.02), Vector3(0, 0.54, -0.31), gold, 0.4, 0.3)
+		for sx in [-1.0, 1.0]:
+			Kit.box(_head, Vector3(0.07, 0.03, 0.02), Vector3(0.085 * sx, 0.54, -0.305), gold).rotation.z = 0.35 * sx      # wings
+	if bool(look.get("shine", false)):
+		# A head you could check your hair in.
+		var glint := Kit.ball(_head, 0.06, Vector3(-0.1, 0.47, -0.11), Color.WHITE, 6, 1.4)
+		glint.scale = Vector3(1.0, 0.5, 0.7)
+		Kit.ball(_head, 0.022, Vector3(-0.17, 0.42, -0.14), Color.WHITE, 5, 1.4)
+	if bool(look.get("peg", false)):
+		# A clothes peg, where a nose would be. It is not helping.
+		Kit.ball(_head, 0.042, Vector3(0, 0.2, -0.285), skin.darkened(0.06), 7)
+		# Clamped on from the side, red, with its tail sticking out past his cheek.
+		var peg := Kit.node(_head, Vector3(0, 0.2, -0.325))
+		peg.rotation.z = -0.3
+		for sy in [-1.0, 1.0]:
+			var jaw := Kit.box(peg, Vector3(0.2, 0.022, 0.034), Vector3(0.075, 0.019 * sy, 0), Color("e23b3b"), 0.7, 0.2)
+			jaw.rotation.z = -0.1 * sy
+		Kit.box(peg, Vector3(0.022, 0.07, 0.04), Vector3(0.085, 0, 0), Color("c8ccd8"))
+	if bool(look.get("spare_cigs", false)):
+		# One behind each ear, for later.
+		for sx in [-1.0, 1.0]:
+			var spare := Kit.cyl(_head, 0.012, 0.13, Vector3(0.3 * sx, 0.3, -0.03), white, 6)
+			spare.rotation.x = PI / 2.0 - 0.25
+			Kit.cyl(_head, 0.0125, 0.035, Vector3(0.3 * sx, 0.288, 0.02), Color("d9a05a"), 6).rotation.x = PI / 2.0 - 0.25
+	if bool(look.get("chain", false)):
+		var chain := Kit.torus(_body, 0.12, 0.013, Vector3(0, 0.47, -0.045), gold, 12, 5)
+		chain.rotation.x = 0.5
+		Kit.box(_body, Vector3(0.045, 0.045, 0.015), Vector3(0, 0.4, front.call(0.4) - 0.012), gold, 0.4, 0.3)
+	if bool(look.get("earbuds", false)):
+		for sx in [-1.0, 1.0]:
+			Kit.ball(_head, 0.026, Vector3(0.3 * sx, 0.22, -0.05), white, 6)
+			Kit.cyl(_head, 0.009, 0.075, Vector3(0.305 * sx, 0.175, -0.055), white, 5)
+	if bool(look.get("lanyard", false)):
+		# Speaker pass. Conference, 2019.
+		var strap := Color("4fb3ff")
+		for sx in [-1.0, 1.0]:
+			var half := Kit.box(_body, Vector3(0.018, 0.27, 0.012), Vector3(0.045 * sx, 0.365, front.call(0.36) - 0.016), strap)
+			half.rotation.z = 0.33 * sx
+		Kit.box(_body, Vector3(0.09, 0.12, 0.012), Vector3(0, 0.18, front.call(0.18) - 0.024), white)
+		Kit.box(_body, Vector3(0.06, 0.02, 0.014), Vector3(0, 0.205, front.call(0.2) - 0.025), strap)
+	if bool(look.get("stopwatch", false)):
+		for sx in [-1.0, 1.0]:
+			var cord := Kit.box(_body, Vector3(0.01, 0.22, 0.01), Vector3(0.04 * sx, 0.38, front.call(0.38) - 0.014), Color("15131f"))
+			cord.rotation.z = 0.36 * sx
+		var watch := Kit.cyl(_body, 0.048, 0.02, Vector3(0, 0.25, front.call(0.25) - 0.022), Color("c8ccd8"), 10)
+		watch.rotation.x = PI / 2.0
+		Kit.cyl(_body, 0.036, 0.022, Vector3(0, 0.25, front.call(0.25) - 0.024), white, 10).rotation.x = PI / 2.0
+		Kit.box(_body, Vector3(0.016, 0.03, 0.016), Vector3(0, 0.305, front.call(0.3) - 0.022), Color("c8ccd8"))
+	if bool(look.get("pens", false)):
+		# A shirt pocket, and three pens in it, by height.
+		var px := 0.105
+		Kit.box(_body, Vector3(0.1, 0.08, 0.012), Vector3(px, 0.37, front.call(0.37) - 0.012), white)
+		for i in 3:
+			Kit.box(_body, Vector3(0.016, 0.05 + 0.018 * i, 0.016), Vector3(px - 0.028 + 0.028 * i, 0.42 + 0.009 * i, front.call(0.4) - 0.018), [Color("3b5bdb"), Color("15131f"), Color("d6455b")][i])
+	if bool(look.get("crumbs", false)):
+		# What the beard is saving for later.
+		for i in 5:
+			var a := float(i) * 1.3 + 0.4
+			Kit.box(_head, Vector3(0.022, 0.018, 0.02), Vector3(sin(a) * 0.15, 0.05 + 0.03 * (i % 3), -0.325 - 0.01 * (i % 2)), [Color("ffd24a"), Color("e2a55a"), Color("fff3de")][i % 3])
+	if bool(look.get("fly", false)):
+		_fly = Kit.node(_head, Vector3(0.4, 0.5, 0), "Fly")
+		Kit.ball(_fly, 0.016, Vector3.ZERO, Color("15131f"), 5)
+		for sx in [-1.0, 1.0]:
+			Kit.box(_fly, Vector3(0.02, 0.002, 0.012), Vector3(0.014 * sx, 0.01, 0), Color(1, 1, 1, 0.6))
 
 
 static func wears_tee(l: Dictionary) -> bool:
@@ -312,23 +416,33 @@ func _limb(parent: Node3D, pos: Vector3, length: float, radius: float, color: Co
 
 func _leg(pivot: Node3D, color: Color, thick: float = 1.0, skin: Color = Color.WHITE, boxers: bool = false, inked: bool = false, side: float = 1.0) -> Node3D:
 	## A leg. `boxers`: underwear to mid-thigh, bare below it, and nothing on the feet.
-	var knee := Kit.node(pivot, Vector3(0, -0.28, 0))
+	var thigh := 0.28 * _legs
+	var shin := 0.24 * _legs
+	var knee := Kit.node(pivot, Vector3(0, -thigh, 0))
 	if not boxers:
-		Kit.cyl(pivot, 0.095 * thick, 0.28, Vector3(0, -0.14, 0), color, 6)
-		Kit.cyl(knee, 0.085 * thick, 0.24, Vector3(0, -0.12, 0), color, 6)
+		Kit.cyl(pivot, 0.095 * thick, thigh, Vector3(0, -thigh / 2.0, 0), color, 6)
+		Kit.cyl(knee, 0.085 * thick, shin, Vector3(0, -shin / 2.0, 0), color, 6)
+		if bool(look.get("sandals", false)):
+			# White socks, pulled up, in sandals. He will not be taking questions.
+			Kit.cyl(knee, 0.088 * thick, 0.09, Vector3(0, -shin + 0.03, 0), Color("f6f1e4"), 6)
+			Kit.box(knee, Vector3(0.13 * thick, 0.07, 0.23), Vector3(0, -shin - 0.005, -0.04), Color("f6f1e4"))
+			Kit.box(knee, Vector3(0.16 * thick, 0.03, 0.27), Vector3(0, -shin - 0.045, -0.04), Color("4a3020"))
+			for z in [-0.12, -0.03]:
+				Kit.box(knee, Vector3(0.155 * thick, 0.082, 0.045), Vector3(0, -shin - 0.002, float(z)), Color("4a3020"))
+			return knee
 		var shoe := Color("f4f6fb") if outfit != "pajamas" else Color("ff9ecb")
-		Kit.box(knee, Vector3(0.14 * thick, 0.08, 0.24), Vector3(0, -0.24, -0.04), shoe)
+		Kit.box(knee, Vector3(0.14 * thick, 0.08, 0.24), Vector3(0, -shin, -0.04), shoe)
 		return knee
-	Kit.cyl(pivot, 0.092 * thick, 0.28, Vector3(0, -0.14, 0), skin, 6)
+	Kit.cyl(pivot, 0.092 * thick, thigh, Vector3(0, -thigh / 2.0, 0), skin, 6)
 	Kit.cyl(pivot, 0.118 * thick, 0.17, Vector3(0, -0.085, 0), color, 6, 0.104 * thick)       # the leg of the shorts, flared
 	for i in 3:
 		var a := TAU * (float(i) + 0.25) / 3.0
 		Kit.box(pivot, Vector3(0.02, 0.16, 0.02), Vector3(cos(a) * 0.112 * thick, -0.088, sin(a) * 0.112 * thick), color.lightened(0.55))   # stripes
-	Kit.cyl(knee, 0.082 * thick, 0.24, Vector3(0, -0.12, 0), skin, 6)
+	Kit.cyl(knee, 0.082 * thick, shin, Vector3(0, -shin / 2.0, 0), skin, 6)
 	if inked and side > 0.0:
 		Kit.cyl(knee, 0.086 * thick, 0.06, Vector3(0, -0.1, 0), INK, 6)                      # a band round one calf
 		Kit.cyl(knee, 0.087 * thick, 0.014, Vector3(0, -0.1, 0), skin, 6)
-	Kit.box(knee, Vector3(0.13 * thick, 0.06, 0.23), Vector3(0, -0.25, -0.04), skin.darkened(0.05))     # bare feet
+	Kit.box(knee, Vector3(0.13 * thick, 0.06, 0.23), Vector3(0, -shin - 0.01, -0.04), skin.darkened(0.05))     # bare feet
 	return knee
 
 
@@ -499,7 +613,15 @@ func _process(delta: float) -> void:
 			head_x = sin(_t * 0.6) * 0.03
 	if talking:
 		head_x += sin(_t * 7.0) * 0.035
+	if not anim in ["sit", "type", "sit_sleep", "lounge", "game", "sit_eat", "workout", "sleep"]:
+		body_y += _hip - 0.56                 # long legs stand taller; sitting, they fold
 	_body.position.y = lerpf(_body.position.y, body_y, k)
+	if _fly != null:
+		_fly.position = Vector3(cos(_t * 3.1) * 0.42, 0.42 + sin(_t * 5.3) * 0.14, sin(_t * 3.1) * 0.42 * cos(_t * 0.7))
+	if bool(look.get("sway", false)) and anim in ["idle", "wave", "walk"]:
+		_rig.rotation.z = sin(_t * 0.8) * 0.055          # not quite level
+	elif _rig.rotation.z != 0.0:
+		_rig.rotation.z = 0.0
 	_leg_l.position.y = _body.position.y
 	_leg_r.position.y = _body.position.y
 	_body.rotation.x = lerp_angle(_body.rotation.x, lean, k)

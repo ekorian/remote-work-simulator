@@ -751,6 +751,9 @@ func _update_world_widgets() -> void:
 				keys = "LMB %s    %s" % [verb, keys]
 		elif bool(it.get("trash", false)):
 			_held_hint.text = "Rubbish. It belongs in a bin."
+			if bool(Game.home.bite_view(it).get("rubbish", false)):
+				_held_hint.text = "Rubbish. It belongs in a bin. You could also just eat it."
+				keys = "LMB eat    %s" % keys
 		else:
 			var view := Game.home.bite_view(it)
 			var total := int(Game.home.food(it).get("bites", 1))

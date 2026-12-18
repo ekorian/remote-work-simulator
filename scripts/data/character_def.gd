@@ -11,8 +11,14 @@ extends DataDef
 @export var habits: Array = []         ## smoke | drink | weed | coke: bars they must keep up
 ## Multipliers and flat bonuses read with Game.factor(key): speed, walk_cost,
 ## stomach, food, leisure, bluff, call_bluff, chat_bluff, energy_cost, work_hp,
-## desk_drain, ill_decay, window, absent. `cash` is extra money on Monday.
+## desk_drain, ill_decay, window, absent, meeting_hp, tidy, mess. `cash` is
+## extra money on Monday.
 @export var traits: Dictionary = {}
+## Things only they do (see Game.quirk): eats_rubbish, smoke_cover, pocket_luck, portfolio.
+@export var quirks: Array = []
+## Their answer to anything, once per meeting: a choice ({t, a, p, ok, ko}) added to every question.
+@export var signature: Dictionary = {}
+@export var mutters: Array = []        ## what they say to nobody, now and then
 @export var perks: Array = []          ## what is good about them, as shown to the player
 @export var flaws: Array = []          ## and what is not
 @export var kit: Array = []            ## item ids in their pockets on Monday morning

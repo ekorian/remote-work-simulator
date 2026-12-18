@@ -79,6 +79,10 @@ const TIDY_MAX := 4               ## bin this many a day for a point of health e
 const MAX_ITEMS := 44
 const SQUEEZES := 6               ## squeezes of the stress ball a day that still help
 const POCKETS := 8                ## how many things fit in your pockets
+const RUBBISH_ENERGY := 2.0       ## what a wrapper is worth to somebody who will eat it
+const RUBBISH_FULL := 4.0
+## What turns up in the pocket of somebody who cannot account for their pockets.
+const POCKET_FINDS := ["scratch_card", "rubber_duck", "cactus", "snow_globe", "teddy", "newspaper", "trophy", "flowers"]
 const TOYS := {"stress_ball": "Stress Ball", "rubber_duck": "Rubber Duck"}     ## on your desk on Monday
 
 ## Things that are not food. `use`: what a click does with it in your hand.
@@ -191,6 +195,7 @@ func setup_run() -> void:
 	for what in Game.character().get("kit", []):
 		if Db.foods.has(str(what)) or PROPS.has(str(what)):
 			pockets.append(str(add_item(str(what), "").id))
+	_pocket_find()
 	for spot in TOWN_SPOTS:
 		add_item(str(TOWN_SPOTS[spot]), str(spot))
 	_restock()
@@ -215,6 +220,7 @@ func new_day() -> void:
 	th.fullness = float(th.get("fullness", 0.0)) * 0.3
 	_morning_mess()
 	_restock()
+	_pocket_find()
 	th.lunch = false
 	th.staged_until = -1
 	th.outage_until = -1
@@ -887,6 +893,19 @@ func bite_view(it: Dictionary) -> Dictionary:
 	## What the next bite would do: {ok, why, energy, health, verb}.
 	var def := food(it)
 	var v := {"ok": false, "why": "", "energy": 0.0, "health": 0.0, "verb": "Eat"}
+	if not def.is_empty() and bool(it.get("trash", false)) and Game.quirk("eats_rubbish"):
+		# Not food. That has never stopped him.
+		v.energy = RUBBISH_ENERGY
+		v["rubbish"] = true
+		v["smoke"] = 0.0
+		v["booze"] = 0.0
+		v["weed"] = 0.0
+		v["coke"] = 0.0
+		if fullness() + RUBBISH_FULL > stomach():
+			v.why = "You are stuffed. Even for this."
+			return v
+		v.ok = true
+		return v
 	if def.is_empty() or bool(it.get("trash", false)) or int(it.get("bites", 0)) <= 0:
 		v.why = "Not food"
 		return v
@@ -937,6 +956,8 @@ func eat(id: String) -> Dictionary:
 		return {"ok": false, "done": false, "why": str(view.why)}
 	var def := food(it)
 	var label := item_name(it)
+	if bool(view.get("rubbish", false)):
+		return _eat_rubbish(it, label)
 	var vice := Game.needs.is_vice(def)
 	if not Game.work.perform("vice" if vice else "eat", {"label": label}):
 		return {"ok": false, "done": false, "why": ""}
@@ -965,6 +986,38 @@ func eat(id: String) -> Dictionary:
 			remove_item(id)
 	Bus.items_changed.emit()
 	return {"ok": true, "done": done, "why": ""}
+
+
+func _eat_rubbish(it: Dictionary, label: String) -> Dictionary:
+	## The wrapper, the can, the box: gone, and no bin involved.
+	if not Game.work.perform("eat", {"label": label}):
+		return {"ok": false, "done": false, "why": ""}
+	things.fullness = fullness() + RUBBISH_FULL
+	Game.stats.add("energy", RUBBISH_ENERGY, label)
+	Game.bump("rubbish_eaten")
+	remove_item(str(it.id))
+	if not Game.flag("ate_rubbish"):
+		Game.set_flag("ate_rubbish")
+		Bus.toast.emit("You ate the %s. Nobody saw. You saw." % label.to_lower(), "info")
+	return {"ok": true, "done": true, "why": ""}
+
+
+func _pocket_find() -> void:
+	## Somebody who wakes up with something in a pocket and no idea how.
+	if not Game.quirk("pocket_luck") or pockets.size() >= POCKETS:
+		return
+	var pool: Array = POCKET_FINDS.duplicate()
+	for fid in Db.foods:
+		if not Game.needs.is_vice(Db.foods[fid]) and int(Db.foods[fid].price) > 0 and not str(Db.foods[fid].model) in ["pizza_box", "drumsticks", "popcorn"]:
+			pool.append(fid)
+	pool.sort()
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash([Game.rng.seed, Game.time.day, "pocket"])
+	var found := add_item(str(pool[dice.randi() % pool.size()]), "")
+	pockets.append(str(found.id))
+	Bus.items_changed.emit()
+	if Game.time.day > 0:
+		Bus.toast.emit("There is a %s in your pocket. You have no memory of this." % item_name(found).to_lower(), "info")
 
 
 func _indulge(def: Dictionary, share: float) -> void:
@@ -1004,9 +1057,10 @@ func bin(id: String) -> bool:
 	remove_item(id)
 	Game.bump("binned")
 	Bus.sfx.emit("pop")
-	if was_trash and int(things.get("tidied", 0)) < TIDY_MAX:
+	var neat := Game.factor("tidy")          # for some people a bin is a source of joy, and there is no limit to it
+	if was_trash and (neat > 1.0 or int(things.get("tidied", 0)) < TIDY_MAX):
 		things.tidied = int(things.get("tidied", 0)) + 1
-		Game.stats.add("health", 1.0, "Tidied up")
+		Game.stats.add("health", 1.0 * neat, "Tidied up")
 	elif not was_trash:
 		Bus.toast.emit("You threw away a perfectly good %s." % label.to_lower(), "info")
 	return true
@@ -1105,7 +1159,7 @@ func _morning_mess() -> void:
 	## Yesterday's rubbish is still there when you wake up, and it shows.
 	var n := rubbish()
 	if n > 0:
-		Game.stats.add("health", -minf(MESS_MAX, float(n)), "Woke up in a landfill")
+		Game.stats.add("health", -minf(MESS_MAX, float(n)) * Game.factor("mess"), "Woke up in a landfill")
 		Bus.toast.emit("You woke up among %d piece%s of yesterday's rubbish. Bin it in the kitchen." % [n, "" if n == 1 else "s"], "warn")
 
 

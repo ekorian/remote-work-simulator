@@ -38,6 +38,7 @@ const MODELS := [
 	"pizza_slice", "pizza_box", "burger", "hot_dog", "fries", "nuggets", "taco", "burrito", "toastie", "drumsticks", "corn_dog", "noodles", "pancakes", "waffle",
 	"soda_can", "energy_can", "soda_cup", "milkshake", "choc_milk", "coffee_cup",
 	"cig_pack", "joint", "brownie", "beer_can", "wine_bottle", "whisky_flask", "coke_bag",
+	"meatball",
 ]
 const TRASH := ["trash_wrapper", "trash_can", "trash_cup", "trash_box", "trash_bag", "trash_stick", "trash_pizza_box",
 	"trash_pack", "trash_bottle", "trash_flask", "trash_baggie"]
@@ -97,6 +98,7 @@ static func build(model: String, parent: Node3D, tint: Color = Color.WHITE) -> D
 		"beer_can": _beer_can(n, tint, out)
 		"wine_bottle": _bottle(n, tint, out, true)
 		"whisky_flask": _flask(n, tint, out, true)
+		"meatball": _meatball(n, tint, out)
 		"coke_bag": _baggie(n, tint, out, true)
 		"trash_baggie": _baggie(n, tint, out, false)
 		"trash_pack": _empty_pack(n, tint, out)
@@ -684,6 +686,18 @@ static func _brownie(n: Node3D, color: Color, out: Dictionary) -> void:
 		leaf.rotation.y = -a
 	out.body = b
 	out.size = Vector3(0.076, 0.044, 0.076)
+
+
+static func _meatball(n: Node3D, sauce: Color, out: Dictionary) -> void:
+	## One meatball on a cocktail stick, with a little flag of sauce.
+	var stick := Kit.cyl(n, 0.003, 0.12, Vector3(0, 0.06, 0), WAFER, 5)
+	stick.rotation.z = 0.12
+	var b := Kit.node(n, Vector3(0, 0.04, 0))
+	Kit.ball(b, 0.036, Vector3.ZERO, PATTY.lightened(0.12), 8)
+	Kit.ball(b, 0.02, Vector3(0.012, 0.024, 0.01), sauce, 6).scale = Vector3(1.2, 0.5, 1.2)
+	Kit.ball(b, 0.006, Vector3(-0.02, 0.012, 0.026), CREAM, 4)
+	out.body = b
+	out.size = Vector3(0.076, 0.125, 0.076)
 
 
 static func _baggie(n: Node3D, powder: Color, out: Dictionary, full: bool) -> void:

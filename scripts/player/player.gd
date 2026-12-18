@@ -72,7 +72,7 @@ func dress(look: Dictionary, outfit: String) -> void:
 	var skin: Color = Character.SKINS[int(look.get("skin", 1)) % Character.SKINS.size()]
 	var sleeve: Color = Character.SHIRTS[int(look.get("shirt", 0)) % Character.SHIRTS.size()]
 	# A tall person looks down on the fridge; a big one has a forearm to match.
-	tall = Character.height_of(look)
+	tall = minf(Character.stature(look), (Apartment.DOOR_H - 0.14) / EYE)        # never so tall that a doorway is at eye level
 	var thick := lerpf(0.86, 1.34, clampf((Character.build_of(look) - 0.4) / 1.6, 0.0, 1.0))
 	if not seated:
 		_eye_want = EYE * tall

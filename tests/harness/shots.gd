@@ -311,11 +311,20 @@ func _scene_cast() -> void:
 		await snap("cast_%s" % str(id))
 	# And close up, with the panels out of the way.
 	main.new_game.visible = false
+	main.world.player.body.anim = "idle"
 	for id in Db.character_order():
 		main.world.player.body.set_look(Db.characters[id].look, "casual")
+		main.world.player.body.rotation.y = 0.35
 		main.world.stage.fov = 30.0
-		await wait(0.4)
+		await wait(0.5)
 		await snap("face_%s" % str(id))
+	# All of each of them, for a line-up.
+	for id in Db.character_order():
+		main.world.player.body.set_look(Db.characters[id].look, "casual")
+		main.world.stage.fov = 40.0
+		await wait(0.5)
+		await snap("full_%s" % str(id))
+	main.world.player.body.rotation.y = 0.0
 	main.show_menu()
 	await wait(0.3)
 

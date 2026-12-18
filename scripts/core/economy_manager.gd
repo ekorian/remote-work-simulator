@@ -64,6 +64,25 @@ func day_salary(worked_min: int, illusion: float, suspicion: float) -> Dictionar
 	return {"total": total, "lines": lines}
 
 
+func portfolio() -> int:
+	## For somebody with "investments": at five every day the money moves by
+	## itself, between a fifth down and a quarter up. Returns the change.
+	if not Game.quirk("portfolio") or money <= 0:
+		return 0
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash([Game.rng.seed, Game.time.day, "portfolio"])
+	var move := int(round(float(money) * dice.randf_range(-0.2, 0.25)))
+	if move == 0:
+		return 0
+	add_money(move, "The portfolio")
+	var pct := absi(int(round(100.0 * float(move) / float(money - move))))
+	if move > 0:
+		Bus.toast.emit("Your portfolio is up %d%% today. You will be telling people." % pct, "money")
+	else:
+		Bus.toast.emit("Your portfolio is down %d%% today. You will not be telling people." % pct, "warn")
+	return move
+
+
 func pay_salary(amount: int) -> void:
 	earned += amount
 	add_money(amount, "Salary")

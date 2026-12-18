@@ -184,8 +184,17 @@ mult *= Game.factor("speed")                    # everything else: multiplied
 which is what your current state (craving, tipsy, drunk, high) does to the
 same number. Keys: `speed`, `walk_cost`, `stomach`, `food`, `leisure`, `bluff`,
 `call_bluff`, `chat_bluff`, `energy_cost`, `work_hp`, `desk_drain`, `ill_decay`,
-`window`, `absent`. So a new character is a resource file, and a new state is a
-case in `Needs.mod`.
+`window`, `absent`, `meeting_hp`, `tidy`, `mess`. So a new character is a
+resource file, and a new state is a case in `Needs.mod`.
+
+What cannot be a number is a quirk: an id in the definition's `quirks`, asked
+for with `Game.quirk("eats_rubbish")` at the one place it applies (`Home` for
+rubbish and pockets, `Needs` for the cigarette that is a meeting,
+`EconomyManager.portfolio` for the money that moves). A definition's
+`signature` is an ordinary choice that `Comms.call_choices` adds to every
+question of a meeting until it has been used; `mutters` are lines
+`Game.mutter_line(minute)` picks from by hashing the minute, so they never
+touch the dice anything else is rolled on.
 
 `Needs` holds `levels` (one bar per habit the character has), `drunk` (units
 of alcohol), `high` and `buzz` (minutes left). It decays them on the minute tick,
@@ -197,7 +206,9 @@ which is what the coach and the test bots ask. The
 action is `vice` rather than `eat`, so it is counted and taught separately.
 
 The rig (`Character`) reads optional look keys beyond the original six:
-`height`, `build`, `beard`, `tooth_gap`, `red_eyes`, `cig`, `vest`, `tattoos`,
+`height`, `legs`, `build`, `beard`, `tooth_gap`, `red_eyes`, `cig`, `vest`,
+`hat`, `fly`, `crumbs`, `spare_cigs`, `chain`, `peg`, `shine`, `sway`,
+`stopwatch`, `pens`, `sandals`, `earbuds`, `lanyard`, `tattoos`,
 and `wears` (`"tee"`: always a holed T-shirt and boxer shorts, so the three
 outfits become variations on it and `Home.outfit_info` renames them). Everything hangs
 off one scaled node, so height is a scale; build widens the torso and limbs
