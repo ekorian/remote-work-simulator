@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="DifficultyDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/difficulty_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "hard"
+display_name = "Hard"
+tag = "BRUTAL"
+color = Color(0.878, 0.384, 0.424, 1)
+drain = 1.25
+ramp = 0.12
+pay = 1.0
+calls = 1
+window = 0.75
+money = 0
+desc = "Bars fall a quarter faster, and 12% faster again every day. One more call a day, and a quarter less time to answer it."

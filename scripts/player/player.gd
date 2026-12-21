@@ -43,7 +43,6 @@ var _seat_yaw := 0.0
 var _path := PackedVector3Array()
 var _path_i := 0
 var _on_arrive: Callable
-var _walked := 0.0
 var _face_target := Vector3.INF
 var _stuck := 0.0
 var _walk_time := 0.0
@@ -290,15 +289,6 @@ func _physics_process(delta: float) -> void:
 			head.rotation.x = pitch
 	var mult := 1.0
 	if Game.active:
-		if Game.stats.has_buff("wired"):
-			mult = 1.3
-		elif Game.stats.has_buff("jitter"):
-			mult = 1.15
-		if Game.stats.has_buff("stuffed"):
-			mult *= 0.78
-		if Game.stats.get_value("energy") < 12.0:
-			mult *= 0.62
-			sprinting = false
 		mult *= Game.factor("speed")              # short legs, long legs, or one drink too many
 	var want := dir * (SPRINT if sprinting else SPEED) * mult
 	velocity.x = move_toward(velocity.x, want.x, ACCEL * delta)
@@ -329,11 +319,6 @@ func _physics_process(delta: float) -> void:
 		if int(_phase / PI) != int(before_phase / PI):
 			_step_side = 1 - _step_side
 			Sfx.play("step", -19.0 if sprinting else -23.0, 0.14)
-		_walked += moved * (1.6 if sprinting else 1.0)
-		Game.tutor.walked(moved)
-		if _walked >= 1.0 and Game.active and not Game.paused and not bool(Game.time.hold):
-			Game.stats.add("energy", -Cfg.MOVE_EN_PER_M * _walked * Game.factor("walk_cost"), "")
-			_walked = 0.0
 	elif _face_target != Vector3.INF:
 		var d := _face_target - eye_position()
 		if d.length() > 0.05:

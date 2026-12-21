@@ -1,27 +1,24 @@
 class_name ResultsScreen
 extends Dim
+## The end of a run: what got you (or that nothing did), how far you got,
+## and one button to go again.
 
 signal again()
 signal to_menu()
 
-const TEXT := {
-	"win": ["YOU SURVIVED THE WEEK", "Five days. Forty paid hours. Management still believes you work here.", "5ad17a"],
-	"fired": ["YOU'RE FIRED", "\"We've decided to go in a different direction. The direction is: without you.\"", "ff5d73"],
-	"burnout": ["BURNOUT", "You worked. It broke you. The doctor's note this time is real.", "ff8c5a"],
-	"worked": ["DISQUALIFIED: YOU DID WORK", "A Professional Unemployed never, ever does the job.", "ff5d73"],
-}
-
 var _body: VBoxContainer
+
 
 func _ready() -> void:
 	setup(0.86)
 	visible = false
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", UI.shadowed(UI.sb(UI.PANEL, 22, 0, Color.TRANSPARENT, 34, 28), 34, 0.55))
-	p.custom_minimum_size = Vector2(900, 0)
+	p.custom_minimum_size = Vector2(820, 0)
 	center(p)
-	_body = UI.vbox(10)
+	_body = UI.vbox(12)
 	p.add_child(_body)
+
 
 func _stat(label_text: String, value: String, color: Color = UI.TEXT) -> Control:
 	var p := UI.panel(UI.PANEL2, 12, 12)
@@ -36,98 +33,77 @@ func _stat(label_text: String, value: String, color: Color = UI.TEXT) -> Control
 	p.add_child(v)
 	return p
 
+
+static func when(res: Dictionary) -> String:
+	## "Wednesday, 14:20"
+	return "%s, %s" % [Cfg.DAYS[clampi(int(res.day), 0, Cfg.LAST_DAY)], Cfg.fmt_time(float(res.time))]
+
+
 func show_result(res: Dictionary) -> void:
 	visible = true
 	UI.clear(_body)
-	var kind: String = str(res.kind)
-	var info: Array = TEXT.get(kind, TEXT["fired"])
-	var col := Color(str(info[2]))
+	var won := bool(res.won)
+	var col := UI.GREEN if won else UI.RED
 	var wk: Dictionary = res.week
-	var head := UI.hbox(18)
-	_body.add_child(head)
-	var hv := UI.vbox(2)
-	hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hv.add_child(UI.pill("%s  -  %s%s" % [str(Cfg.diff(str(res.diff)).name).to_upper(), Cfg.DAYS[clampi(int(res.day), 0, 4)], "" if bool(res.won) else " %s" % Cfg.fmt_time(fposmod(float(res.time), 1440.0))], col, 12, true))
-	hv.add_child(UI.title(str(info[0]), 46, col))
-	var sub: String = str(info[1])
-	if kind == "worked" and str(res.action) != "":
-		sub += "\nYour mistake: \"%s\"." % str(res.action)
-	elif not bool(res.won) and str(res.reason) != "":
-		sub += "\nThe final straw: %s." % str(res.reason)
-	hv.add_child(UI.wrap(sub, 16, UI.TEXT))
-	head.add_child(hv)
-	var gp := UI.panel(Color(col, 0.16), 20, 14, 3, col)
-	gp.custom_minimum_size = Vector2(130, 130)
-	var gv := UI.vbox(0)
-	gv.alignment = BoxContainer.ALIGNMENT_CENTER
-	var gl := UI.title(str(res.grade), 74, col)
-	gl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	gv.add_child(gl)
-	var gs := UI.label("GRADE", 12, UI.DIM, true)
-	gs.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	gv.add_child(gs)
-	gp.add_child(gv)
-	head.add_child(gp)
-	var worked := int(wk.worked_min)
-	if str(res.get("rating", "")) != "":
-		var rp := UI.panel(Color(UI.ACCENT, 0.16), 12, 10, 2, UI.ACCENT)
-		var rl := UI.title("* %s *" % str(res.rating), 20, UI.ACCENT)
-		rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		rp.add_child(rl)
-		_body.add_child(rp)
-	var eff := float(res.get("auto_eff", -1.0))
-	var g1 := UI.hbox(8)
-	g1.add_child(_stat("WORK AVOIDANCE", "%d%%" % int(floor(float(res.get("avoidance", 0.0)))), UI.GREEN if worked == 0 else UI.ACCENT))
-	g1.add_child(_stat("SALARY EARNED", "$%d" % int(res.get("salary", wk.salary)), UI.ACCENT))
-	g1.add_child(_stat("ACTUAL WORK TIME", Cfg.fmt_dur(float(worked)), UI.GREEN if worked == 0 else UI.RED))
-	g1.add_child(_stat("SUCCESSFUL DECEPTIONS", str(int(res.get("deceptions", 0))), UI.PURPLE))
-	_body.add_child(g1)
-	var g2 := UI.hbox(8)
-	g2.add_child(_stat("FINAL SUSPICION", "%d%%" % int(round(float(res.susp))), UI.ORANGE))
-	g2.add_child(_stat("FINAL HEALTH", "%d%%" % int(round(float(res.health))), UI.RED))
-	g2.add_child(_stat("AUTOMATION EFFICIENCY", "n/a" if eff < 0.0 else "%d%%" % int(round(eff)), UI.TEAL))
-	g2.add_child(_stat("PAID HOURS SLACKED", Cfg.fmt_dur(float(wk.get("slack_min", 0))), UI.TEAL))
-	_body.add_child(g2)
-	var extra := "Score %d  -  %d meetings avoided  -  %d stories told, %d caught  -  %d tickets faked, %d delegated\n%d of %d colleagues befriended  -  %d favours called in  -  told on %d times" % [
-		int(res.score), int(wk.meetings_avoided), int(res.get("claims", 0)), int(res.get("caught", 0)), int(wk.tasks_faked), int(wk.tasks_delegated),
-		int(res.get("friends", 0)), int(res.get("colleagues", 0)), int(res.get("favours_called", 0)), int(res.get("snitched", 0))]
-	var el := UI.label(extra, 12, UI.DIM, true)
+	_body.add_child(UI.pill("%s  -  %s  -  %s" % [str(res.who).to_upper(), str(Cfg.diff(str(res.diff)).name).to_upper(), when(res).to_upper()], col, 12, true))
+	_body.add_child(UI.title(str(res.title), 54, col))
+	_body.add_child(UI.wrap(str(res.text), 18, UI.TEXT))
+	if not won:
+		_body.add_child(UI.wrap("%s ran out. %s" % [Game.bar_name(str(res.bar)), str(Game.bar_info(str(res.bar)).get("next", ""))], 14, UI.DIM))
+	# The bars as they stood.
+	var bars := UI.hbox(8)
+	for id in res.bars:
+		var v := float(res.bars[id])
+		var bp := UI.panel(UI.PANEL2, 12, 10)
+		bp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var bv := UI.vbox(3)
+		var head := UI.hbox(5)
+		head.add_child(UI.icon(UI.bar_icon(str(id)), 16, UI.bar_color(str(id))))
+		head.add_child(UI.label(Game.bar_name(str(id)), 12, UI.TEXT, true))
+		bv.add_child(head)
+		var sb := StatBar.new()
+		sb.color = UI.RED if v <= 0.5 else UI.bar_color(str(id))
+		sb.value = v
+		sb.shown = v
+		sb.custom_minimum_size = Vector2(0, 10)
+		bv.add_child(sb)
+		bp.add_child(bv)
+		bars.add_child(bp)
+	_body.add_child(bars)
+	var g := UI.hbox(8)
+	g.add_child(_stat("SURVIVED", Cfg.fmt_survived(int(res.survived)), col))
+	g.add_child(_stat("WORKED", Cfg.fmt_dur(float(wk.get("worked_min", 0))), UI.ACCENT))
+	g.add_child(_stat("EARNED", "$%d" % int(res.earned), UI.ACCENT))
+	var calls := int(wk.get("calls_answered", 0)) + int(wk.get("calls_missed", 0))
+	g.add_child(_stat("CALLS PICKED UP", "%d of %d" % [int(wk.get("calls_answered", 0)), calls], UI.TEAL))
+	_body.add_child(g)
+	var record := Game.saves.best()
+	var line := ""
+	if not record.is_empty():
+		if int(record.survived) <= int(res.survived):
+			line = "That is the furthest you have got."
+		else:
+			line = "Your best: %s%s." % [Cfg.fmt_survived(int(record.survived)), " (the whole week)" if bool(record.won) else ""]
+	var took: Array = []
+	for pair in [["smoked", "drags"], ["drunk", "gulps"], ["toked", "tokes"], ["snorted", "lines"], ["rubbish_eaten", "wrappers eaten"]]:
+		if int(wk.get(pair[0], 0)) > 0:
+			took.append("%d %s" % [int(wk.get(pair[0], 0)), pair[1]])
+	var extra := "%d bites  -  $%d spent" % [int(wk.get("bites", 0)), int(wk.get("spent", 0))]
+	if not took.is_empty():
+		extra += "  -  " + ", ".join(took)
+	if line != "":
+		extra = line + "   " + extra
+	var el := UI.label(extra, 13, UI.DIM, true)
 	el.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_body.add_child(el)
-	if bool(res.won):
-		var line := "Not one minute of real work." if worked == 0 else "You survived, but you WORKED %d minutes to do it. We don't talk about that." % worked
-		var slack := int(wk.get("slack_min", 0))
-		if worked == 0 and slack < Cfg.SLACK_S:
-			line += " Slack %s on company time for an %s." % [Cfg.fmt_dur(float(Cfg.SLACK_A if slack < Cfg.SLACK_A else Cfg.SLACK_S)), "A" if slack < Cfg.SLACK_A else "S"]
-		elif worked == 0:
-			line += " And over a third of your paid hours on the sofa. Perfection."
-		var review := str(Game.flags.get("review", ""))
-		if review == "exceeds":
-			line += " Your review said EXCEEDS EXPECTATIONS."
-		elif review == "pip":
-			line += " You are on a Performance Improvement Plan, which you will also ignore."
-		_body.add_child(UI.wrap(line, 15, UI.GREEN if worked == 0 else UI.ACCENT))
-	# Day strip
-	var days := UI.hbox(8)
-	for rep in res.reports:
-		var dp := UI.panel(Color(0, 0, 0, 0.25), 10, 10)
-		dp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var dv := UI.vbox(1)
-		dv.add_child(UI.title(Cfg.DAYS_SHORT[int(rep.day)], 15, UI.ACCENT))
-		dv.add_child(UI.wrap(str(rep.title), 12, UI.TEXT))
-		dv.add_child(UI.label("$%d  -  %d%% susp" % [int(rep.salary), int(round(float(rep.get("susp_end", rep.susp))))], 11, UI.DIM))
-		dp.add_child(dv)
-		days.add_child(dp)
-	if not res.reports.is_empty():
-		_body.add_child(days)
 	_body.add_child(UI.gap(1, 4))
 	var foot := UI.hbox(10)
 	var b1 := UI.button("Main Menu", func(): to_menu.emit(), "ghost", 20)
 	b1.custom_minimum_size = Vector2(220, 52)
 	foot.add_child(b1)
 	foot.add_child(UI.spacer())
-	var b2 := UI.button("Try another week", func(): again.emit(), "primary", 20)
-	b2.custom_minimum_size = Vector2(280, 52)
+	var b2 := UI.button("Another week" if won else "Start again from Monday", func(): again.emit(), "primary", 20)
+	b2.custom_minimum_size = Vector2(320, 52)
 	foot.add_child(b2)
 	_body.add_child(foot)
-	Bus.sfx.emit("win" if bool(res.won) else "fired")
+	Bus.sfx.emit("win" if won else "fired")

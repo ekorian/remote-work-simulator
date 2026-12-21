@@ -3,23 +3,21 @@ extends Control
 ## New game: how hard, and who. "Who" is one of the authored characters
 ## (a look, a few traits, perhaps a habit) or one you put together yourself.
 
-signal start(difficulty: String, look: Dictionary, tutorial: bool)
+signal start(difficulty: String, look: Dictionary)
 signal back()
 signal look_changed(look: Dictionary)
 
 const CUSTOM := "custom"
 const HABIT_KIT := {"smoke": ["cig_pack"], "drink": ["beer_can", "beer_can"], "weed": ["joint"], "coke": ["coke_bag"]}
 
-var diff := "survivor"
+var diff := "normal"
 var who := GameManager.DEFAULT_CHARACTER        ## character id, or CUSTOM
 var look: Dictionary = {}                        ## what goes to the game: the chosen look
 var custom: Dictionary = Character.DEFAULT_LOOK.duplicate()
-var tutorial := true
 var _cards: Dictionary = {}
 var _who_cards: Dictionary = {}
 var _detail: VBoxContainer
 var _swatches: Dictionary = {}
-var _tut_btn: Button
 
 
 func _ready() -> void:
@@ -47,7 +45,7 @@ func _ready() -> void:
 	root.add_child(dp)
 	var dv := UI.vbox(9)
 	dp.add_child(dv)
-	dv.add_child(UI.title("Choose your work ethic", 28))
+	dv.add_child(UI.title("How hard?", 28))
 	# Just the names. What each one means is on the "?" (hover it, or the card).
 	for id in Cfg.DIFF_ORDER:
 		var d: Dictionary = Db.difficulties[id]
@@ -101,19 +99,8 @@ func _ready() -> void:
 	_detail = UI.vbox(7)
 	var sc := UI.scroll(_detail)
 	cv.add_child(sc)
-	var th := UI.hbox(10)
-	th.add_child(UI.label("Guided first day", 14))
-	_tut_btn = UI.button("ON", Callable(), "ghost", 14)
-	_tut_btn.pressed.connect(func():
-		tutorial = not tutorial
-		_tut_btn.text = "ON" if tutorial else "OFF"
-		Bus.sfx.emit("click")
-	)
-	th.add_child(_tut_btn)
-	th.add_child(UI.label("The story so far, and somebody to tell you what to do.", 12, UI.DIM))
-	cv.add_child(th)
-	var go := UI.button("Clock in", func():
-		start.emit(diff, look.duplicate(true), tutorial)
+	var go := UI.button("Start Monday", func():
+		start.emit(diff, look.duplicate(true))
 	, "primary", 26)
 	go.custom_minimum_size = Vector2(0, 62)
 	cv.add_child(go)
@@ -122,7 +109,7 @@ func _ready() -> void:
 static func diff_tip(d: Dictionary) -> String:
 	## What a difficulty means, for its tooltip: tag and score, then the
 	## description broken into lines (tooltips do not wrap by themselves).
-	var lines: Array = ["%s  -  score x%.1f" % [str(d.tag), float(d.score)]]
+	var lines: Array = [str(d.tag)]
 	var line := ""
 	for word in str(d.desc).split(" "):
 		if line != "" and line.length() + word.length() + 1 > 52:
@@ -199,9 +186,11 @@ func _build_sheet(def: Dictionary) -> void:
 		_detail.add_child(_point("+", str(line), UI.GREEN))
 	for line in def.flaws:
 		_detail.add_child(_point("-", str(line), UI.RED))
-	if not def.habits.is_empty():
-		_detail.add_child(UI.gap(1, 2))
-		_detail.add_child(UI.wrap("Habits fall all day. Let one run low and lies land worse and you cannot relax; let it run out and it costs Health. The Tabac next door sells most of it.", 12, UI.DIM))
+	_detail.add_child(UI.gap(1, 2))
+	if def.habits.is_empty():
+		_detail.add_child(UI.wrap("Four bars to keep above zero: Food, Sleep, Fun and Job. The gentlest week there is.", 12, UI.DIM))
+	else:
+		_detail.add_child(UI.wrap("%d bars to keep above zero: Food, Sleep, Fun, Job, and one for each habit. More habits is a harder week. The Tabac next door sells most of it." % (4 + def.habits.size()), 12, UI.DIM))
 
 
 func _point(mark: String, text: String, col: Color) -> Control:
@@ -238,7 +227,7 @@ func _build_custom() -> void:
 	_cycle_row("Build", "build", Character.BUILDS.keys(), Character.BUILDS.values())
 	_cycle_row("Height", "height", Character.HEIGHTS.keys(), Character.HEIGHTS.values())
 	_cycle_row("Accessory", "accessory", Character.ACCESSORIES)
-	# Habits are optional for a character of your own: a bar to keep up, and something in your pocket.
+	# Habits are optional for a character of your own: one more bar each, and something in your pocket.
 	var hr := UI.hbox(6)
 	hr.add_child(_row_label("Habits"))
 	for h in Needs.HABITS:
@@ -259,7 +248,7 @@ func _build_custom() -> void:
 		hr.add_child(b)
 	_detail.add_child(hr)
 	var gh := UI.hbox(10)
-	gh.add_child(UI.wrap("No traits, good or bad. Habits are up to you.", 12, UI.DIM))
+	gh.add_child(UI.wrap("No traits, good or bad. Each habit is one more bar that must not run out.", 12, UI.DIM))
 	gh.add_child(UI.button("Randomise", _randomise, "ghost", 13))
 	_detail.add_child(gh)
 

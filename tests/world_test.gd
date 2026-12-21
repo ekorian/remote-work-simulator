@@ -2,7 +2,8 @@ extends Node
 ## Scene-level checks that need the real 3D world: every object can be reached
 ## on foot from every other one, with physics and collisions running, found
 ## by the crosshair, and sat on; loose items can be picked up, eaten, put
-## down, thrown and binned.
+## down, thrown and binned; and the things you sit down to (work, the TV, the
+## bed) put you where they should.
 ##
 ##   godot --headless --path . res://tests/world_test.tscn
 
@@ -23,13 +24,14 @@ func _ready() -> void:
 	var world: World = (load("res://scenes/apartment/world.tscn") as PackedScene).instantiate()
 	add_child(world)
 	await get_tree().process_frame
-	Game.new_run("survivor", {"name": "Walker"}, false, 5)
+	Game.time.manual = true           # the clock only moves when this test moves it
+	Game.new_run("normal", {"name": "Walker"}, 5)
+	Game.boss.plan.clear()
+	Game.time.minute = 600.0
 	Game.paused = true
 	world.interactive = false
 	var apt := world.apartment
 	var ids: Array = apt.things.keys()
-	var home_ids: Array = ids.filter(func(i): return str(Home.THINGS[i].room) != "Town")
-	check(ids.size() == Home.THINGS.size(), "every object in Home.THINGS exists in the apartment (%d/%d)" % [ids.size(), Home.THINGS.size()])
 	for id in Home.THINGS:
 		check(apt.things.has(id), "'%s' is placed in the apartment" % id)
 	print("== use points")
@@ -38,7 +40,11 @@ func _ready() -> void:
 		var up := t.use_point()
 		var near := apt.point_of(apt.nearest_free(apt.cell_of(up)))
 		check(up.distance_to(near) < 0.5, "'%s' has a reachable standing spot (%.2f m off)" % [id, up.distance_to(near)])
-		check(apt.room_at(up) == str(Home.THINGS[id].room), "'%s' is in the %s" % [id, str(Home.THINGS[id].room)])
+		if Home.THINGS.has(id):
+			check(apt.room_at(up) == str(Home.THINGS[id].room), "'%s' is in the %s" % [id, str(Home.THINGS[id].room)])
+	# One room for each bar.
+	for pair in [["workstation", "Office", "job"], ["tv", "Living room", "fun"], ["fridge", "Kitchen", "food"], ["bed", "Bedroom", "sleep"]]:
+		check(str(Home.THINGS[pair[0]].room) == str(pair[1]) and str(Home.THINGS[pair[0]].bar) == str(pair[2]), "the %s is where %s comes from" % [str(pair[1]).to_lower(), Game.bar_name(str(pair[2]))])
 	print("== paths between all objects")
 	var missing := 0
 	for a in ids:
@@ -76,7 +82,8 @@ func _ready() -> void:
 		check(p.x > Apartment.X0 and p.x < Apartment.X1 and p.z > Apartment.Z0 and p.z < Apartment.Z1, "player stays inside the flat at '%s'" % id)
 	print("  walked ~%.0f m" % total)
 	Engine.time_scale = 1.0
-	print("== the crosshair finds every object")
+	print("== the crosshair finds everything you can use, and nothing you cannot")
+	var usable := 0
 	for id in ids:
 		var t: Interactable = apt.things[id]
 		world.place_player(t.use_point(), 0.0)
@@ -86,7 +93,12 @@ func _ready() -> void:
 		await get_tree().physics_frame
 		await get_tree().physics_frame
 		var hits := world._look_hits()
-		check(hits.thing == t or hits.item != null, "'%s' is under the crosshair from where you stand to use it" % id)
+		if Game.home.usable(str(id)):
+			usable += 1
+			check(hits.thing == t or hits.item != null, "'%s' is under the crosshair from where you stand to use it" % id)
+		else:
+			check(hits.thing != t, "'%s' does nothing, so the crosshair ignores it" % id)
+	check(usable >= 20, "most things can be used (%d)" % usable)
 	print("== the flat is closed")
 	check(not apt.ceiling_lights.is_empty(), "there are ceiling lights")
 	var space := world.get_world_3d().direct_space_state
@@ -171,31 +183,29 @@ func _ready() -> void:
 	# People.
 	check(world.people.size() == Town.PEOPLE.size(), "everybody is in the street (%d)" % world.people.size())
 	var walker: TownPerson = null
-	var dave: TownPerson = null
+	var clerk: TownPerson = null
 	for person in world.people:
 		if (person as TownPerson).id == "walker_1":
 			walker = person
-		if (person as TownPerson).id == "dave":
-			dave = person
+		if (person as TownPerson).id == "clerk_tabac":
+			clerk = person
 	var was := walker.global_position
 	for f in 120:
 		await get_tree().process_frame
 	check(walker.global_position.distance_to(was) > 0.3, "the neighbours walk about")
 	Game.time.minute = 700.0
 	await get_tree().process_frame
-	check(dave.visible and dave.around, "Dave is on the park bench during work hours")
-	world.place_player(dave.global_position + Vector3(0, 0, -1.4), 0.0)
-	world.player.face(dave.global_position + Vector3(0, 0.8, 0), true)
+	check(clerk.visible and clerk.around, "the tobacconist is behind the counter while the Tabac is open")
+	world.place_player(clerk.global_position + Vector3(0, 0, 1.4), 0.0)
+	world.player.face(clerk.global_position + Vector3(0, 1.2, 0), true)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-	check(world._look_hits().person == dave, "you can look at him")
-	var rel_d := Game.npcs.relationship("dave")
-	world.talk_to(dave)
-	check(Game.npcs.relationship("dave") > rel_d, "and stop for a chat")
-	Game.time.minute = 1200.0
+	check(world._look_hits().person == clerk or world._look_hits().thing != null or not world._look_hits().ware.is_empty(), "you can look at the counter")
+	check(clerk.speak() != "", "and they have something to say")
+	Game.time.minute = 60.0
 	await get_tree().process_frame
 	await get_tree().process_frame
-	check(not dave.visible, "he goes home in the evening")
+	check(not clerk.visible, "they go home at night")
 	Game.time.minute = 600.0
 	Game.paused = true
 	world.place_player(Vector3(3.0, 0, -3.0), 0.0)
@@ -203,7 +213,6 @@ func _ready() -> void:
 	print("== loose items")
 	Game.paused = false
 	world.interactive = true
-	Game.time.hold = true
 	for spot in Home.MORNING_SPOTS + ["desk_left", "desk_right", "doormat"] + Home.TOWN_SPOTS.keys():
 		check(apt.spots.has(spot), "there is a place called '%s'" % spot)
 		if apt.spots.has(spot):
@@ -254,15 +263,13 @@ func _ready() -> void:
 	world.pick_up(can)
 	await get_tree().process_frame
 	check(world.held == can, "you can hold a can of cola")
-	var energy := Game.stats.get_value("energy")
-	Game.stats.values.energy = 40.0
+	Game.stats.set_value("food", 40.0)
 	world.use_held()
-	check(int(soda.bites) == 2 and Game.stats.get_value("energy") > 40.0, "left click drinks from it")
+	check(int(soda.bites) == 2 and Game.stats.get_value("food") > 40.0, "left click drinks from it, and Food goes up")
 	world.use_held()
 	world.use_held()
 	await get_tree().process_frame
 	check(bool(soda.trash) and world.held == can and can.model == "trash_can", "an empty can is a crushed can, still in your hand")
-	Game.stats.values.energy = energy
 	# The bin.
 	var bin_at: Vector3 = (apt.bins[0] as Area3D).global_position
 	world.put_down()
@@ -280,7 +287,56 @@ func _ready() -> void:
 	Game.home.remove_item(str(pizza.id))
 	await get_tree().process_frame
 	check(not world.bodies.has(str(pizza.id)), "an item removed by the rules leaves the flat")
-	Game.time.hold = false
+	print("== sitting down to things")
+	Game.time.minute = 600.0
+	for id in Game.bars():
+		Game.stats.set_value(str(id), 80.0)
+	world.place_player((apt.things["workstation"] as Interactable).use_point(), 0.0)
+	world.use_thing(apt.things["workstation"])
+	await get_tree().process_frame
+	check(Game.activities.id() == "work" and world.player.seated, "E on the work computer sits you down to work")
+	var job := Game.stats.get_value("job")
+	var cash := Game.economy.money
+	Game.time.advance(30)
+	check(Game.stats.get_value("job") > job and Game.economy.money > cash, "half an hour there raises Job and pays")
+	await get_tree().process_frame
+	check(not world.player.controllable, "you cannot walk off while you are sat there")
+	world.press_use()
+	await get_tree().process_frame
+	check(not Game.activities.busy() and not world.player.seated, "E again stands you up")
+	world.use_thing(apt.things["tv"])
+	await get_tree().process_frame
+	check(Game.activities.id() == "tv" and world.player.seated, "E on the television sits you down in front of it")
+	Game.activities.stop()
+	await get_tree().process_frame
+	# The fridge has two things to offer, so it asks.
+	var asked := [false]
+	world.menu_requested.connect(func(_t): asked[0] = true, CONNECT_ONE_SHOT)
+	world.use_thing(apt.things["fridge"])
+	check(asked[0], "the fridge asks which: something to eat, or a beer")
+	world.choose(apt.things["fridge"], "take")
+	await get_tree().process_frame
+	check(world.held != null and Game.home.held != "", "and what you chose is in your hand")
+	world.put_down()
+	await get_tree().process_frame
+	# The yellow point hangs over what the advice says.
+	Game.stats.set_value("job", 20.0)
+	world.place_player(Vector3(3.0, 0, -3.0), 0.0)
+	world._marker_tick = 0.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(Game.coach.target() == "workstation" and world.marker_at == "workstation" and world.marker.visible, "with Job low, the yellow point hangs over the work computer")
+	check(world.marker.global_position.distance_to((apt.things["workstation"] as Interactable).focus_point()) < 4.0, "and that is where it is")
+	check(world.marker_point("item:nothing") == Vector3.INF and world.marker_point("front_door") != Vector3.INF, "it can point at the front door, and at nothing")
+	Game.stats.set_value("job", 80.0)
+	# Bed at night: the next morning.
+	Game.time.minute = 1300.0
+	var day := Game.time.day
+	world.place_player((apt.things["bed"] as Interactable).use_point(), 0.0)
+	world.use_thing(apt.things["bed"])
+	await get_tree().process_frame
+	check(Game.time.day == day + 1 and int(Game.time.minute) == Cfg.WAKE, "E on the bed at night: it is 08:00 the next day")
+	check(world.player.global_position.distance_to((apt.things["bed"] as Interactable).use_point()) < 0.6 and not world.player.seated, "and you are standing next to it")
 	Game.paused = true
 	world.interactive = false
 	print("== every junk food has a model")

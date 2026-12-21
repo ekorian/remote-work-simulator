@@ -57,7 +57,6 @@ var _ceiling_base: Array = []
 var _t := 0.0
 var _pending_thing: Interactable
 var _using: Interactable
-var _at_desktop := false
 var _ring_flash := 0.0
 var _stage_from := Vector3.ZERO
 var _stage_at := Vector3.ZERO
@@ -120,8 +119,6 @@ func _ready() -> void:
 	Bus.activity_started.connect(_on_activity_started)
 	Bus.activity_ended.connect(_on_activity_ended)
 	Bus.state_loaded.connect(sync_from_state)
-	Bus.desktop_opened.connect(_on_desktop_opened)
-	Bus.desktop_closed.connect(_on_desktop_closed)
 	Bus.items_changed.connect(_sync_items)
 	Bus.item_bitten.connect(_on_bitten)
 	Game.day_started.connect(_on_day_started)
@@ -270,7 +267,6 @@ func sync_from_state() -> void:
 	## Called after new_run / load: put the body where the save says it is.
 	if not Game.active:
 		return
-	_at_desktop = false
 	_using = null
 	player.body.set_look(Game.player, str(Game.home.outfit))
 	player.dress(Game.player, str(Game.home.outfit))
@@ -280,13 +276,11 @@ func sync_from_state() -> void:
 		if pos.size() >= 4:
 			player.set_view(float(pos[2]), float(pos[3]))
 	else:
-		place_player(Vector3(3.0, 0, -3.6), PI * 0.5)
+		place_player(apartment.things["bed"].use_point(), PI * 0.5)
 	_sync_items(true)
 	_stock_shelves()
 	if Game.activities.busy():
 		_on_activity_started(Game.activities.current)
-	elif Game.presence.at_desk:
-		Game.presence.set_at_desk(false)
 
 
 func _store_position() -> void:
@@ -315,7 +309,6 @@ func _on_day_started(_day: int) -> void:
 	if int(Game.time.day) > 0:
 		# Wake up next to the bed.
 		_using = null
-		_at_desktop = false
 		place_player(apartment.things["bed"].use_point(), PI * 0.5)
 
 
@@ -481,23 +474,13 @@ func _stock_shelves() -> void:
 
 
 func talk_to(person: TownPerson) -> void:
-	## E on somebody: give them what you are holding if they would want it, else chat.
+	## E on somebody: they say something.
 	if person == null or not Game.active:
 		return
 	person.turn_to(player.global_position)
-	if held != null and person.npc != "" and Game.social.is_colleague(person.npc):
-		var it := Game.home.item(held.item_id)
-		if not bool(it.get("trash", false)) and Game.social.give(person.npc, held.item_id):
-			person.speak()
-			Bus.toast.emit("%s: \"For me? You shouldn't have. You should do it again.\"" % Game.npcs.first_name(person.npc), "good")
-			return
 	var line := person.speak()
-	var voice := Game.npcs.voice(person.npc) if person.npc != "" else ""
-	if voice != "":
-		Sfx.voice(voice)
-	else:
-		Bus.sfx.emit("talk")
-	Bus.toast.emit("%s: \"%s\"" % [person.title.get_slice(" ", 0) if person.npc != "" else person.title, Game.comms.fmt(line)], "info")
+	Bus.sfx.emit("talk")
+	Bus.toast.emit("%s: \"%s\"" % [person.title, line], "info")
 
 
 func buy_ware(ware: Dictionary) -> bool:
@@ -624,7 +607,7 @@ func _on_binned(body: Node) -> void:
 	var was_trash := bool(Game.home.item(b.item_id).get("trash", false))
 	if Game.home.bin(b.item_id):
 		if far and was_trash:
-			Game.stats.add("health", 1.0, "Nothing but net")
+			Game.stats.add("fun", 2.0, "Nothing but net")
 			Bus.toast.emit("Nothing but net.", "good")
 	else:
 		# It bounces back out (you would miss it).
@@ -674,7 +657,9 @@ func _look_hits() -> Dictionary:
 			out.ware = area.get_meta("ware")
 			break
 		elif area.has_meta("thing") and out.thing == null:
-			out.thing = area.get_meta("thing")
+			var t: Interactable = area.get_meta("thing")
+			if Game.home.usable(t.thing_id):
+				out.thing = t
 	return out
 
 
@@ -710,7 +695,7 @@ func press_use() -> void:
 
 func interact(t: Interactable) -> void:
 	## Walk to an object and use it. Autopilot: tests and scripted captures.
-	if t == null or not Game.active or Game.activities.busy() or _at_desktop:
+	if t == null or not Game.active or Game.activities.busy():
 		return
 	var up := t.use_point()
 	if player.global_position.distance_to(up) > 0.45:
@@ -753,9 +738,7 @@ func choose(t: Interactable, opt_id: String) -> void:
 func after_use(t: Interactable) -> void:
 	if not Game.active:
 		return
-	player.body.set_outfit(str(Game.home.outfit))
-	player.dress(Game.player, str(Game.home.outfit))
-	if not Game.activities.busy() and not _at_desktop:
+	if not Game.activities.busy():
 		player.bite()
 	if t == focused:
 		focus_changed.emit(focused)
@@ -780,41 +763,16 @@ func _on_activity_started(a: Dictionary) -> void:
 	var t: Interactable = apartment.things.get(id)
 	if t == null:
 		t = _using
-	if id == "" and _at_desktop:
-		return                                  # working at the desk: already seated
-	if _at_desktop and id == "workstation":
-		return
 	_using = t
 	_seat_player(t, str(a.get("anim", "idle")))
-	Game.presence.set_at_desk(t != null and t.thing_id == "chair")
+	if str(a.get("id", "")) == "work":
+		player.pitch = deg_to_rad(4.0)
+		player.head.rotation.x = player.pitch
 
 
-func _on_activity_ended(a: Dictionary, _completed: bool) -> void:
-	if _at_desktop:
-		return
-	if str(a.get("id", "")) == "desk_nap":
-		Game.presence.set_at_desk(false)
+func _on_activity_ended(_a: Dictionary, _completed: bool) -> void:
 	if player.seated:
 		player.stand_up(_using.use_point() if _using != null else Vector3.INF)
-	player.pose("idle")
-	player.body.set_outfit(str(Game.home.outfit) if Game.active else "casual")
-
-
-func _on_desktop_opened() -> void:
-	_at_desktop = true
-	var t: Interactable = apartment.things["workstation"]
-	_using = t
-	player.sit(t.seat_transform(), false, "type")
-	player.pitch = deg_to_rad(4.0)
-	player.head.rotation.x = player.pitch
-
-
-func _on_desktop_closed() -> void:
-	_at_desktop = false
-	if Game.active and Game.activities.busy():
-		return
-	if player.seated:
-		player.stand_up(apartment.things["workstation"].use_point())
 	player.pose("idle")
 
 
@@ -843,7 +801,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if not playing():
 		return
 	if e is InputEventMouseMotion:
-		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not _at_desktop:
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not Game.activities.busy():
 			player.look((e as InputEventMouseMotion).relative)
 		return
 	if e.is_action_pressed("interact"):
@@ -880,7 +838,7 @@ func _unhandled_input(e: InputEvent) -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	var live := Game.active and not demo and view == "play"
-	player.controllable = live and interactive and not Game.paused and not Game.activities.busy() and not _at_desktop
+	player.controllable = live and interactive and not Game.paused and not Game.activities.busy()
 	_update_focus(live)
 	_update_marker(live)
 	_update_sky(delta)
@@ -897,21 +855,21 @@ func _process(delta: float) -> void:
 			_stage_from = player.global_position + ahead * (2.1 + tall * 0.72) + Vector3(0, tall * 0.7, 0)
 		stage.global_position = _stage_from + drift
 		stage.look_at(_stage_at, Vector3.UP)
-	elif live and (Game.stats.has_buff("wired") or Game.needs.shaking()) and not _at_desktop and bool(Prefs.get_v("shake")):
+	elif live and Game.needs.shaking() and not Game.activities.busy() and bool(Prefs.get_v("shake")):
 		player.nudge(0.5)
 
 
 func _update_focus(live: bool) -> void:
 	var want: Interactable = null
 	var want_item: Holdable = null
-	if live and interactive and not Game.paused and not Game.activities.busy() and not _at_desktop and not player.seated:
+	if live and interactive and not Game.paused and not Game.activities.busy() and not player.seated:
 		if _pending_thing != null and player.walking_to_target():
 			want = _pending_thing
 		else:
 			var hits := _look_hits()
 			want_item = hits.item
 			want = hits.thing if want_item == null else null
-	var hits_now: Dictionary = _look_hits() if (want != null or want_item != null or (live and interactive and not Game.paused and not Game.activities.busy() and not _at_desktop and not player.seated)) else {}
+	var hits_now: Dictionary = _look_hits() if (want != null or want_item != null or (live and interactive and not Game.paused and not Game.activities.busy() and not player.seated)) else {}
 	focused_person = hits_now.get("person") if want_item == null else null
 	focused_ware = hits_now.get("ware", {}) if want_item == null and focused_person == null else {}
 	if focused_person != null or not focused_ware.is_empty():
@@ -935,6 +893,9 @@ func marker_point(id: String) -> Vector3:
 	## Where the marker goes for an object id. Vector3.INF if there is no such thing.
 	if id == "front_door":
 		return Vector3(Apartment.DOOR_X, 1.2, Apartment.Z1)
+	if id.begins_with("item:"):
+		var b: Holdable = bodies.get(id.trim_prefix("item:"))
+		return b.global_position + Vector3(0, 0.1, 0) if b != null and not b.carried else Vector3.INF
 	var t: Interactable = apartment.things.get(id)
 	return t.focus_point() if t != null else Vector3.INF
 
@@ -946,10 +907,10 @@ func _update_marker(live: bool) -> void:
 	_marker_tick -= get_process_delta_time()
 	if _marker_tick <= 0.0:
 		_marker_tick = 0.25
-		_marker_want = Game.tutor.target() if live else ""
+		_marker_want = Game.coach.target() if live and bool(Prefs.get_v("hints")) else ""
 	var id := _marker_want if live and interactive and not Game.paused else ""
 	var at := marker_point(id) if id != "" else Vector3.INF
-	var show := at != Vector3.INF and not _at_desktop and not Game.activities.busy() and not player.seated
+	var show := at != Vector3.INF and not Game.activities.busy() and not player.seated
 	if show and focused != null and focused.thing_id == id:
 		show = false
 	marker_at = id if show else ""
@@ -982,30 +943,7 @@ func _update_town(delta: float, live: bool) -> void:
 	if not live or _tick < 0.5:
 		return
 	_tick = 0.0
-	var outside := apartment.in_town(p)
-	Game.home.outside = outside
-	# Ornaments standing on the desk make you look employed on camera.
-	var desk: Vector3 = apartment.spots["desk"]
-	var n := 0
-	for id in bodies:
-		var b: Holdable = bodies[id]
-		if not b.carried and bool(Game.home.prop(Game.home.item(str(id))).get("decor", false)) and absf(b.global_position.z - desk.z) < 0.6 and absf(b.global_position.x - desk.x) < 2.2 and b.global_position.y > 0.6:
-			n += 1
-	Game.home.decor = n
-	if not outside or Game.paused:
-		return
-	for person in people:
-		var who: TownPerson = person
-		if who.npc == "" or not who.sees(p):
-			continue
-		# Sitting with a friend is a meeting, as far as anyone can prove.
-		if Game.social.is_colleague(who.npc) and Game.social.tier(who.npc) >= Social.Tier.FRIENDLY:
-			if who.sit and p.distance_to(who.global_position) < 4.0 and Game.time.in_work_hours():
-				Game.presence.grant_cover(3, "colleague")
-			continue
-		if Game.social.spotted(who.npc):
-			who.turn_to(p)
-			who.body.anim = "wave"
+	Game.home.outside = apartment.in_town(p)
 
 
 func _sky_at(minute: float) -> Array:
@@ -1075,59 +1013,25 @@ func _update_sky(delta: float) -> void:
 
 func _update_props(delta: float, live: bool) -> void:
 	var p: Dictionary = apartment.parts
-	var act := str(Game.activities.current.get("id", "")) if live and Game.activities.busy() else ""
-	var router_on := true
-	var jiggler := false
-	var bird := false
-	var docked := false
-	var updating := false
-	var ringing := false
-	if live:
-		router_on = Game.home.router_on()
-		jiggler = Game.automation.can("presence")
-		bird = Game.automation.can("illusion")
-		docked = not Game.home.phone_carried()
-		updating = Game.home.laptop_updating()
-		ringing = not Game.comms.ringing().is_empty()
-		(p.jiggler as Node3D).visible = Game.automation.has("presence")
-		(p.bird as Node3D).visible = Game.automation.has("illusion")
-	else:
-		(p.jiggler as Node3D).visible = false
-		(p.bird as Node3D).visible = false
+	var act := Game.activities.id() if live else ""
+	var ringing := live and Game.boss.ringing()
+	(p.jiggler as Node3D).visible = false
+	(p.bird as Node3D).visible = false
+	(p.phone as Node3D).visible = false
 	# Router LEDs
 	var leds: Array = p.router_leds
 	for i in leds.size():
 		var lm: StandardMaterial3D = leds[i]
-		var on := router_on and (i == 0 or sin(_t * (5.0 + i * 2.3) + i) > -0.3)
-		lm.emission = Color("5ad17a") if router_on else Color("ff5d73")
-		lm.albedo_color = lm.emission
-		lm.emission_energy_multiplier = 3.0 if on else (0.6 if not router_on and i == 0 else 0.0)
-	(p.router_plug as Node3D).position.x = lerpf((p.router_plug as Node3D).position.x, 0.26 if router_on else 0.42, minf(1.0, delta * 10.0))
-	# Mouse jiggler and desk bird
-	var mouse: Node3D = p.mouse
-	if jiggler:
-		mouse.position = Vector3(0.3 + cos(_t * 4.0) * 0.035, 0.045, sin(_t * 4.0) * 0.035)
-	else:
-		mouse.position = mouse.position.lerp(Vector3(0.3, 0.02, 0), minf(1.0, delta * 8.0))
-	var tilt: Node3D = p.bird_tilt
-	tilt.rotation.x = (0.55 + sin(_t * 5.0) * 0.5) if bird else lerpf(tilt.rotation.x, 0.0, minf(1.0, delta * 6.0))
-	# Phone on the charger
-	(p.phone as Node3D).visible = docked
-	var cl: StandardMaterial3D = p.charger_led
-	cl.emission = Color("ffd166") if docked else Color("5ad17a")
-	cl.emission_energy_multiplier = (1.5 + sin(_t * 3.0)) if docked else 0.6
-	# Screens
+		var on := i == 0 or sin(_t * (5.0 + i * 2.3) + i) > -0.3
+		lm.emission_energy_multiplier = 3.0 if on else 0.0
+	# The work screen: blue, and it flashes while the boss is ringing.
 	var ws: StandardMaterial3D = p.work_screen
 	_ring_flash = lerpf(_ring_flash, 1.0 if ringing else 0.0, minf(1.0, delta * 8.0))
-	var base := Color("3b5bdb") if router_on else Color("39405c")
 	var flash := Color("ff5d73").lerp(Color("ffd166"), 0.5 + 0.5 * sin(_t * 12.0))
-	ws.emission = base.lerp(flash, _ring_flash)
+	ws.emission = Color("3b5bdb").lerp(flash, _ring_flash)
 	ws.albedo_color = ws.emission
-	var ls: StandardMaterial3D = p.laptop_screen
-	ls.emission = Color("b48cff").lerp(Color("4fb3ff"), 0.5 + 0.5 * sin(_t * 2.0)) if updating else Color("3b5bdb")
-	ls.albedo_color = ls.emission
 	var gs: StandardMaterial3D = p.game_screen
-	gs.emission = Color.from_hsv(fposmod(_t * 0.08, 1.0), 0.55, 1.0)
+	gs.emission = Color.from_hsv(fposmod(_t * (0.5 if act == "pc" else 0.08), 1.0), 0.55, 1.0)
 	gs.albedo_color = gs.emission
 	var tv_on := act == "tv" or act == "console"
 	var ts: StandardMaterial3D = p.tv_screen
@@ -1141,7 +1045,7 @@ func _update_props(delta: float, live: bool) -> void:
 	tl.visible = tl.light_energy > 0.02
 	# Kitchen
 	var md: StandardMaterial3D = p.microwave_door
-	var nuking := act == "burrito" or act == "heat"
+	var nuking := act == "heat"
 	md.emission = Color("ffd166") if nuking else Color("2f2c3e")
 	md.albedo_color = md.emission
 	md.emission_energy_multiplier = 2.4 if nuking else 0.05
@@ -1150,14 +1054,6 @@ func _update_props(delta: float, live: bool) -> void:
 	if steam.visible:
 		steam.position.y = 0.3 + fmod(_t * 0.25, 0.14)
 	(p.coffee_led as StandardMaterial3D).emission_energy_multiplier = (2.0 + sin(_t * 9.0) * 2.0) if act == "brew" else 1.2
-	# Printer
-	var paper: Node3D = p.printer_paper
-	paper.position.z = 0.3 + (fmod(_t * 0.5, 0.12) if act == "forge" else 0.0)
-	var pl: StandardMaterial3D = p.printer_led
-	var jam := live and bool(Game.home.things.get("jam", false))
-	pl.emission = Color("ff5d73") if jam else Color("5ad17a")
-	pl.albedo_color = pl.emission
-	pl.emission_energy_multiplier = (2.0 + sin(_t * 10.0) * 2.0) if jam else 2.0
 	# Exercise bike
 	if act == "workout":
 		(p.bike_wheel as Node3D).rotate_object_local(Vector3.UP, delta * 14.0)

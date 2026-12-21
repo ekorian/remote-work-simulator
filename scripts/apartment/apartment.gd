@@ -198,7 +198,7 @@ func _ceiling() -> void:
 	Kit.solid(self, Vector3(X1 - X0 + 0.4, 0.2, Z1 - Z0 + 0.4), Vector3(0, WALL_H + 0.1, 0))
 
 
-const CURTAINS := {"Home office": Color("5ad1c8"), "Bedroom": Color("ff9ecb"), "Living room": Color("ff9f5a"), "Kitchen": Color("ffd166")}
+const CURTAINS := {"Office": Color("5ad1c8"), "Bedroom": Color("ff9ecb"), "Living room": Color("ff9f5a"), "Kitchen": Color("ffd166")}
 
 
 func _window(parent: Node3D, pos: Vector3, on_x_wall: bool, width: float) -> void:
@@ -933,5 +933,5 @@ func room_at(p: Vector3) -> String:
 	if in_town(p):
 		return "Town"
 	if p.z < 0.0:
-		return "Home office" if p.x < 0.0 else "Bedroom"
+		return "Office" if p.x < 0.0 else "Bedroom"
 	return "Living room" if p.x < 1.0 else "Kitchen"

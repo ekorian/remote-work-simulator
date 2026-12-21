@@ -1,34 +1,22 @@
 # Remote Work Simulator
 
-**Get paid. Do nothing. Don't get caught.**
+**Eat. Sleep. Work. Don't run out of anything.**
 
-A first-person comedy stealth/management sim for PC. You are a remote employee of SynerCorp, a
-dysfunctional software company. You are paid to work from home. Your goal is to
-survive one working week, Monday to Friday, without doing any actual work, while
-convincing your manager Martin that you are the most productive person on the team.
+A first-person survival game about working from home. Every bar on the screen
+falls all day. If one of them reaches zero you lose, and start again from
+Monday. Get to Friday, 17:00.
 
-In Remote Work Simulator, productivity is the enemy.
-
-![The home office](docs/screenshots/apartment.png)
+![Monday morning: the bars, and what to do next](docs/screenshots/survive.png)
 
 | | |
 | --- | --- |
-| ![The street](docs/screenshots/street.png) | ![Buying off the shelf, with pockets](docs/screenshots/shop_shelf.png) |
-| ![Holding a cheeseburger](docs/screenshots/holding.png) | ![The kitchen](docs/screenshots/kitchen.png) |
-| ![Every junk food model](docs/screenshots/junk_food.png) | ![The living room at night](docs/screenshots/night.png) |
-| ![Choosing an excuse](docs/screenshots/excuses.png) | ![The Alibi Ledger and gadgets](docs/screenshots/ledger.png) |
-| ![A meeting](docs/screenshots/meeting.png) | ![The gadget shop](docs/screenshots/shop.png) |
-| ![A colleague's page: friendship and favours](docs/screenshots/colleague.png) | ![A call from sub-basement 3](docs/screenshots/call.png) |
-| ![Choosing who you are](docs/screenshots/cast.png) | ![Today: what is waiting, with the answers under it](docs/screenshots/today.png) |
-| ![The Tabac next door](docs/screenshots/tabac.png) | ![A habit running low](docs/screenshots/habit.png) |
-
-This repository is the playable vertical slice: one apartment, one week, four
-difficulties, 20 to 40 minutes per run.
+| ![Working](docs/screenshots/working.png) | ![The boss is ringing](docs/screenshots/call.png) |
+| ![The fridge](docs/screenshots/fridge.png) | ![A bar nearly out](docs/screenshots/low.png) |
+| ![The Tabac next door](docs/screenshots/tabac.png) | ![It is over](docs/screenshots/over.png) |
 
 - Engine: Godot 4.7 (Forward+), typed GDScript only
 - Platforms: Linux and Windows
-- First person, in a flat seen from the inside: drab low-poly rooms drawn at
-  low resolution, dark floorboards, haze, and an overcast sky over the street
+- A whole week is 35 to 50 minutes of play, if you get that far (estimated from the bot; not timed with a person)
 - No imported art or audio: every mesh, icon and sound is generated in code
 
 ## Run it
@@ -41,210 +29,142 @@ tools/setup_godot.sh   # once: downloads the pinned Godot 4.7.2 into .tools/ and
 `./run.sh` uses `.tools/godot` if present, otherwise `godot4`/`godot` from your
 PATH, or `GODOT=/path/to/godot ./run.sh`.
 
-To open the project in the editor:
+## The rules
 
-```bash
-.tools/godot --path . --editor
-```
+Four rooms, four bars:
 
-## How to play
+| Bar | Falls | Fill it in | With |
+| --- | --- | --- | --- |
+| **Food** | all the time | the kitchen | the fridge, what is lying about, the shops across the road, a pizza ordered at the gaming PC |
+| **Sleep** | while you are awake | the bedroom | the bed (from 20:00 it takes you to 08:00 the next day; before that it is a nap), coffee |
+| **Fun** | slowly, and fast while you work | the living room | the console, the TV, the sofa |
+| **Job** | from 09:00 to 17:00, whenever you are not at your computer | the office | sitting at the work computer, which also pays you by the minute |
+
+**The boss rings** a few times a day, between 09:00 and 17:00. Get to your
+computer before the time runs out, or lose a large piece of Job. He never
+rings between 12:00 and 13:00, which is when to go shopping.
+
+**Every day everything falls faster**, and he rings more often.
+
+**Not sure what to do?** The line under the bars, WHAT NOW, always says the
+most useful thing to do, and a yellow point hangs over where to do it. A test
+bot that does nothing but follow it survives a Normal week as anybody.
+
+## Who you are
+
+Six people to play as, or one you put together yourself. Most of them smoke,
+drink, or worse, and each habit is **one more bar with the same rule**. More
+habits is a harder week.
+
+![Offermane, The Manager, Nass Boulette, Cockpit, Moritz and The Fintech Bro](docs/screenshots/lineup.png)
+
+| | Bars | Good | Bad | Only he |
+| --- | --- | --- | --- | --- |
+| Offermane (default) | 5: Drink | Food does 40% more; more Fun from everything | Slow; hungry a quarter faster | eats the wrapper |
+| The Manager | 7: Smoke, Drink, Weed | Job falls 30% slower when he is away | Job rises 10% slower | a cigarette in work hours stops Job falling for 20 minutes |
+| Nass Boulette | 4 | No habits; fast; hungry slower | Paid a fifth less; less Fun from everything | |
+| Cockpit | 6: Smoke, Weed | Tires slower; more Fun from everything | Less time to answer a call; Job rises slower | wakes up with something in his pocket |
+| Moritz | 6: Drink, Smoke | Job rises 30% faster; paid more; longer to answer a call | Less Fun from everything | gets his Fun from putting rubbish in a bin |
+| The Fintech Bro | 8: Smoke, Drink, Weed, Coke | Starts with $120 more; paid 25% more; fast | Less Fun from everything | has a portfolio that moves by itself at 17:00 |
+
+What fills a habit starts in your pocket. After that: the Tabac next door
+(cigarettes, beer, wine, whisky, joints, brownies), the fridge door (a beer a
+day), and a man in a grey car across the road from half past ten. A drink is
+also Fun, a joint makes everything funnier and you hungrier, and a line keeps
+you awake and takes it back later. Drink too much and you walk, and work, like
+it.
+
+## Controls
 
 | Key | Action |
 | --- | --- |
 | Mouse | Look around |
 | W A S D / arrows | Walk (Shift to hurry) |
-| E or left click | Use what the crosshair is on / pick it up / stop the current activity |
-| Left click | Eat, drink, smoke or squeeze what you are holding |
+| E or left click | Use what the crosshair is on / pick it up / stop what you are sat doing |
+| Left click | Eat, drink or smoke what you are holding |
 | Right click | Put it down where you are looking |
 | Q | Throw it |
 | R | Pocket what you are holding, or take the next thing out |
 | 1 to 8, mouse wheel | Take something out of a pocket |
-| 1 to 9 | Pick an option or an answer (when a list is open) |
-| Tab | Phone: answer chats and calls from anywhere |
-| Alt (hold) | Free the mouse pointer to click things on screen |
-| Esc | Leave the desk / close / pause |
+| Alt (hold) | Free the mouse pointer |
+| Esc | Close / pause |
 
-Mouse sensitivity, field of view, head bob and the pixel size (1 is a sharp
-picture, 4 is the chunkiest) are in Settings.
+Mouse sensitivity, field of view, head bob, the pixel size (1 is a sharp
+picture, 4 is the chunkiest) and the WHAT NOW line are in Settings.
 
-**Who you are.** Six people to play as, or one you put together yourself:
+## Difficulty
 
-![Offermane, The Manager, Nass Boulette, Cockpit, Moritz and The Fintech Bro](docs/screenshots/lineup.png)
-
-| | Looks like | Good at | Bad at | Habit |
+| | Bars fall | Faster each day | Calls on Monday | Time to answer |
 | --- | --- | --- | --- | --- |
-| Offermane (default) | Tall, very fat, bearded, tattooed, a tooth missing; always in boxer shorts and a T-shirt with holes in it | Eating: a bigger stomach, and food does more | Walking: slow, and it costs him | Drink |
-| The Manager | Slim, thin beard, thin black hair, a cigarette | Lying: +8% on everything; looks busy standing still | Walking costs more | Smoke, Drink, Weed |
-| Nass Boulette | Small, slim, bald | Fast; better in writing; easy to overlook | That voice: worse on every call; small stomach | None |
-| Cockpit | Tall, hair to his jaw, red eyes, a cigarette | Relaxing; nothing at the desk gets to him | Looks as busy as he is; slow to answer | Smoke, Weed |
-| Moritz | Small, bald, glasses | Efficient: lies cost less Energy; more time to answer | Cannot relax | Drink, Smoke |
-| The Fintech Bro | Very tall, very thin, dark hair, stubble, a gilet | Calls: +10% on lies out loud; starts with $180 more; fast | Worse by message; small stomach; cannot relax | Smoke, Drink, Weed, Coke |
+| Easy | a quarter slower | 6% | 1 | half as long again |
+| Normal | as written | 12% | 2 | 30 game minutes (24 seconds) |
+| Hard | a quarter faster | 12% | 3 | a quarter less |
 
-Each of them is odd in a way that matters. Offermane will eat the wrapper.
-For The Manager a cigarette counts as a meeting. Nass's voice ends meetings
-early. Cockpit wakes up with things in his pockets. Moritz gets his joy from a
-bin. The Fintech Bro has a portfolio. Each has one answer that works on any
-question, once a meeting, and each talks to himself.
+There is one save. It is written every morning and when you quit, so a week
+can be put down and picked up; it cannot be used to undo one. Losing (or
+winning) deletes it. The menu remembers how far you have ever got.
 
-A **habit** is a bar under your stats that falls all day. Let it run low and
-lies land worse, you cannot relax properly and Energy leaks; let it run out
-and it costs Health. What
-fixes it starts in your pocket, there is beer in the fridge, and the Tabac next
-door sells cigarettes, beer, wine, whisky, joints and brownies. Cocaine comes
-from a man with a grey car outside the QuickStop, from half past ten. With
-several habits the worst one counts in full and each other one by half.
-Anybody can have one. A non-drinker is tipsy after a can (lies come easier) and drunk
-after a flask (they do not).
-
-**Not sure what to do?** A new game opens with who you are and what the job
-is. The first day is a checklist, a yellow point hangs over wherever the next
-step is, and after that the **What now** line under your stats always says the
-most useful thing to do. The work computer opens on **Today**: everybody who
-is waiting for you with the answers under them, your tickets with one button
-each, and two ways to look busy.
-
-The workday runs 09:00 to 17:00. Four resources decide whether you make it:
-
-- **Health** is destroyed by real work, and worn down by meetings and long
-  stretches at the desk. Leisure, food and sleep restore it. At 0 you burn out.
-- **Energy** is spent on every lie, fake update and excuse. Eat, drink coffee, nap.
-- **Suspicion** rises when you are visibly absent, ignore messages, miss meetings
-  or get caught lying. At 100 you are fired.
-- **Productivity Illusion** is how busy you look. Above 60 it drains Suspicion;
-  below 25 it feeds it.
-
-Anything tagged **REAL WORK** in red costs Health. Everything else is fair game:
-fake it, delegate it, excuse it, automate it, or bury it in paperwork.
-
-**Every lie is remembered.** Tell Martin your internet is down, then join a
-meeting on camera, and he will ask about it. The Alibi Ledger (ShadowIT, on the
-work computer, under Gadgets) lists every story you have told and what would expose it.
-
-**Colleagues** call and message you. Leave one hanging and they may tell
-Martin; pick up, cover for them and listen, and they become friends who take
-your tickets, cover your absences and warn you before he checks on you. Each
-has a story told in calls over the week, and each has a voice. From Tuesday,
-so do the unknown numbers: a robocall about your chair's warranty, somebody's
-grandmother, a fax machine.
-
-**The town** is outside your front door: a street with a corner shop, a
-take-away and a junk shop, a Tabac next door, a coffee cart, a vending machine
-and a park with a basketball hoop. Goods sit on the shelves with price tags; look at one and buy
-it. Neighbours walk about and will talk. So do some of your colleagues, who are
-not at their desks either: Dave holds his "vendor syncs" on the park bench.
-During work hours a colleague who sees you may tell Martin, and Martin himself
-gets a coffee at half ten. Lunch and evenings are safe.
-
-**Pockets** hold eight things. Picking up a second item pockets the first; R
-puts away what you hold; 1 to 8 or the mouse wheel takes things out. Besides
-food there are objects to buy, find and carry: a garden gnome, a teddy, a
-trophy, a cactus, a snow globe, flowers (give them to a colleague), a
-newspaper, scratch cards, a traffic cone. Ornaments left on your desk make you
-look more employed on camera.
-
-**Junk food** turns up around the flat every morning: 39 kinds, from a glazed
-donut to a bucket of drumsticks. Pick something up, carry it to the sofa or the
-desk, and eat it a bite at a time for Energy without leaving your chair. Your
-stomach has a limit, the microwave makes hot things better, the fridge hands
-out cold ones, and what is left (wrappers, cans, boxes) has to go in a bin or
-you wake up in it. A pizza can be ordered from the Gaming PC.
-
-**Gadgets** keep you looking present while you are not: MouseMover.exe, the
-Keyboard Duck, Chatbot Team, the Meeting Assistant and the AI Doppelganger, each
-with three levels, a reliability, and its own way of going wrong.
-
-Surviving the week is a pass. Your **grade** is the paid time you spent slacking:
-leisure taken between 09:00 and 17:00. Standing still is not a strategy: an idle
-player is fired on Monday on every difficulty.
-
-| Difficulty | Suspicion | Work costs | Notes |
-| --- | --- | --- | --- |
-| Intern | x0.6 | 2 HP | Forgiving boss, long reaction windows, generous recovery |
-| Corporate Survivor | x1.0 | 8 HP | The intended experience |
-| Senior Bullshitter | x1.7 | 20 HP | Frequent checks, unreliable gadgets |
-| Professional Unemployed | x1.5 | run over | Any legitimate work action ends the run |
-
-The systems are described in [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md).
+The design is written up in [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md).
 
 ## Validate and test
 
 ```bash
-tools/validate.sh      # headless validation: compile, boot the main scene, load every
-                       # scene and resource, check every gameplay invariant
-tools/test.sh          # everything: the above plus full-week runs and the 3D world walk
+tools/validate.sh      # headless: compile, boot the main scene, check every rule
+tools/test.sh          # everything: the above plus full-week bot runs and the 3D world walk
 ```
 
-`tools/validate.sh` is the checked equivalent of `godot --headless --path . --quit`.
-A clean exit code alone proves little, so it also fails on any error or warning
-in the startup log and on any failed invariant.
+- `tests/rules_test`: every rule, against the simulation with no scenes: each
+  bar falls as written and ends the run at zero with its own ending; the
+  clock; work and pay; the boss (when he rings, picking up, missing him); what
+  every room does; eating, pockets and the microwave; every habit and what it
+  does to you; all six characters (their numbers reach the rules they
+  describe) and what only each of them does; the shops and their hours; the
+  night; warnings; the WHAT NOW advice in every situation; winning; saving.
+- `tests/run_test`: a bot plays whole weeks doing exactly what WHAT NOW tells
+  it, with the walk to the shops costing what it costs a person, and
+  invariants checked on every simulated minute. It fails if following the
+  advice stops being enough to survive an Easy or a Normal week as anybody,
+  if Hard stops being harder, if doing nothing survives Monday, or if
+  neglecting any one bar stops being fatal.
+- `tests/world_test`: builds the real flat and street and walks to every
+  object with physics on; checks the crosshair finds what can be used and
+  ignores what cannot, that sitting down to work, the TV and the bed puts you
+  where it should, that the yellow point is where the advice says, and that
+  things can be picked up, eaten, pocketed, thrown, binned and bought.
+- `tools/shots.sh <scene>` renders scripted screenshots offscreen (needs
+  `xvfb`): `menu`, `cast`, `play`, `ends`, `rooms`, `town`.
+  `tools/shots.sh autoplay` has a bot play a week on foot through the real
+  game (`EXTRA="--as=fintech --diff=hard"`).
 
-What the tests cover:
-
-- `tests/rules_test`: content integrity (every id referenced by every resource
-  exists), stat clamping, work penalties per difficulty, the Extreme-mode
-  instant defeat for every legitimate work action, claim creation, expiry and
-  contradiction for all ten categories, gadget activation, upgrades, failures
-  and combinations, event preconditions, pacing and modal conflicts, NPC state,
-  colleagues (friendship tiers, telling on you, every favour, every scripted
-  and strange call played to the end three ways), junk food (every kind has a
-  model of its own, bites, fullness, leftovers, the bin, the fridge, the
-  microwave, pizza), the town (pockets, shop stock and hours, buying, what
-  each object does, being seen and by whom, giving things away), characters
-  (each one's look, traits and kit, and that the traits reach the numbers they
-  describe), habits (decay, cravings, withdrawal, every item, drunk and high,
-  the Tabac), guidance (the opening, the checklist, the coach's advice in
-  every situation), the economy, and a save/load round trip.
-- `tests/run_test`: bots (idle, honest worker, skilled slacker, and a slacker
-  who ignores every colleague) play whole weeks with invariants checked every
-  simulated minute. It fails if a run softlocks, if standing still can win, if
-  an honest worker can win Extreme, if skilled avoidance stops being viable,
-  or if ignoring colleagues stops costing more than befriending them. Then
-  every character plays the week looking after their habits, and it fails if
-  one of them cannot win or if neglecting a habit stops costing anything.
-- `tests/world_test`: builds the real apartment and walks the player to every
-  object with physics and collisions on; checks that the crosshair finds each
-  one, that the flat is closed with open doorways, that every seat puts your
-  eyes somewhere sensible, and that items can be picked up, eaten, put down,
-  thrown and binned. It also walks out of the front door and into every shop,
-  checks the map is closed, finds and buys goods on the shelves, uses the
-  pockets, and talks to people in the street.
-- `tools/shots.sh <scene>` renders scripted screenshots offscreen (needs `xvfb`);
-  `tools/shots.sh autoplay` has a bot play a week through the real UI as one
-  of the characters (`EXTRA="--as=offermane"`; Cockpit by default).
-  `tests/harness/food_sheet.tscn` renders every junk-food model on one sheet.
-
-Useful while balancing:
+While balancing:
 
 ```bash
-.tools/godot --headless --path . res://tests/run_test.tscn -- --trace=slacker/senior --runs=30
+.tools/godot --headless --path . res://tests/run_test.tscn -- --runs=24
+.tools/godot --headless --path . res://tests/run_test.tscn -- --trace=cockpit/normal/121
 ```
 
-prints win rate, per-day averages, where every point of Suspicion came from,
-how each claim ended and which events fired.
+The first prints, for every character and difficulty, how often the week is
+survived, what ended it when it was not, and the lowest each bar ever got. The
+second prints one week decision by decision.
 
 ## Project layout
 
 ```
-scenes/              one folder per area: main_menu, apartment, player, workstation, ui, events
-scripts/core/        GameManager, TimeManager, PlayerStats, EconomyManager, SaveManager
-scripts/simulation/  WorkSystem, Comms, Home, Presence, Activities
-scripts/deception/   DeceptionManager and the Claim model
-scripts/automation/  AutomationManager
-scripts/events/      EventDirector, Dialogue, Tutorial
-scripts/npcs/        NPCManager, Social (colleagues)
+scenes/              main.tscn, and one folder each for the menus, the flat, the player and the UI
+scripts/core/        GameManager, TimeManager, PlayerStats (the bars), EconomyManager, SaveManager
+scripts/simulation/  Home (what every object does), Needs (habits), Boss (calls), Coach (WHAT NOW), Activities
 scripts/apartment/   World, Apartment, Interactable, Holdable, Kit, FoodKit
-scripts/player/      Player (first person), Character (the body in the menus)
-scripts/town/        Town (street, shops, park), TownPerson (everybody in it)
+scripts/player/      Player (first person), Character (the body)
+scripts/town/        Town (street, shops, park), TownPerson
 scripts/data/        Resource classes for authored content
-scripts/ui/          HUD, the SynerOS desktop, dialogs and menus
-resources/           all content as Godot Resources: events, dialogue, gadgets,
-                     npcs, deception, tasks, balancing, text
+scripts/ui/          HUD, menus, the end screen
+resources/           content as Godot Resources: characters, food, balancing, text
 assets/              generated audio, fonts
 tests/  tools/  docs/
 ```
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the pieces fit together
-and how to add events, gadgets, excuses and characters as data.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the pieces fit
+together and how to add a character, a food, a habit or a room.
 
 ## Building
 
@@ -256,10 +176,11 @@ godot --headless --path . --export-release "Linux" build/linux/RemoteWorkSimulat
 godot --headless --path . --export-release "Windows" build/windows/RemoteWorkSimulator.exe
 ```
 
-Steam integration (achievements, cloud saves, overlay) is not part of this slice.
+## History
 
-## Licences
-
-Code is under the licence in [LICENSE](LICENSE). Third-party material and its
-terms are tracked in [docs/CREDITS.md](docs/CREDITS.md): two fonts under the SIL
-Open Font License, and the Godot engine. Everything else is original.
+Until December 2026 this was a different game: a management sim about not
+working without getting caught, with lies to keep straight, gadgets,
+colleagues and a simulated work computer. It was redesigned from the ground
+up as the survival game above because it was too complicated to pick up. The
+flat, the street, the food and the cast are the same; the last commit of the
+old game is `3b0b97f`.

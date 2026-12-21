@@ -1,10 +1,10 @@
 class_name Activities
 extends GameSystem
-## Activities — the one timed thing the player is committed to right now
-## (a nap, the console, a work session). Time fast-forwards while it runs
-## and its per-minute effects are applied on every tick.
+## Activities — the one thing the player is sat doing right now (working,
+## watching TV, a nap). Time fast-forwards while it runs and its per-minute
+## effects are applied on every tick.
 
-var current: Dictionary = {}     ## {id, label, mins, left, total, speed, anim, thing, per:{stat: per_minute}, stat}
+var current: Dictionary = {}     ## {id, label, mins, left, total, speed, anim, thing, per:{stat: per_minute}, open}
 
 
 func setup_run() -> void:
@@ -24,7 +24,11 @@ func busy() -> bool:
 
 
 func id() -> String:
-	return str(current.get("id", ""))
+	return str(current.get("id", "")) if busy() else ""
+
+
+func asleep() -> bool:
+	return id() == "nap"
 
 
 func start(a: Dictionary) -> void:
@@ -54,12 +58,10 @@ func tick() -> void:
 	var per: Dictionary = a.get("per", {})
 	for stat in per:
 		Game.stats.add(stat, float(per[stat]), str(a.get("label", "")))
-	if not Game.time.running():
+	if not Game.time.running() or current != a:
 		return
-	if a.has("stat"):
-		Game.bump(str(a.stat))
-		if str(a.stat) == "leisure_min" and Game.time.in_work_hours():
-			Game.bump("slack_min")          # leisure on company time: the whole point
+	if bool(a.get("open", false)):
+		return                   # no end: it runs until somebody stops it
 	a.left = int(a.left) - 1
 	if int(a.left) <= 0:
 		current = {}

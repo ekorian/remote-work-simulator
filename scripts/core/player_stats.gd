@@ -1,51 +1,61 @@
 class_name PlayerStats
 extends GameSystem
-## PlayerStats — health, energy, suspicion and productivity illusion, plus
-## the temporary modifiers (buffs) that act on them.
+## PlayerStats — the four bars everybody has: Food, Sleep, Fun and Job.
 ##
-## add() is the single write path: it applies difficulty multipliers and
-## buff modifiers, clamps to 0..100, records statistics, emits `changed`,
-## and ends the run at 0 health or 100 suspicion.
+## Each one falls by itself (rates()), each has one room that fills it, and
+## one that reaches zero ends the run. add() is the single write path.
 
 signal changed(stat: String, value: float, delta: float, reason: String)
-signal buffs_changed()
 
-const STATS := ["health", "energy", "susp", "ill"]
-const STAT_NAMES := {"health": "Health", "energy": "Energy", "susp": "Suspicion", "ill": "Productivity Illusion"}
+const STATS := ["food", "sleep", "fun", "job"]
 const MIN := 0.0
 const MAX := 100.0
-
-const BUFFS := {
-	"jitter": {"name": "Coffee Jitters", "desc": "Move faster, lie worse (-8% on bluffs).", "good": false},
-	"wired": {"name": "Dangerously Wired", "desc": "Too much coffee. -16% on bluffs. Hands visibly shaking.", "good": false},
-	"jargon": {"name": "Fluent in Buzzword", "desc": "+12% on jargon and bluffs.", "good": true},
-	"endorphins": {"name": "Endorphins", "desc": "Energy costs reduced by 40%.", "good": true},
-	"fed": {"name": "Well Fed", "desc": "No passive energy drain.", "good": true},
-	"inspired": {"name": "Daytime-TV Inspired", "desc": "+10% on your next excuse.", "good": true},
-	"stuffed": {"name": "Stuffed", "desc": "You ate too much. You walk slower until it settles.", "good": false},
+## What each bar is called, the room that fills it, and how it ends.
+const INFO := {
+	"food": {
+		"name": "Food", "room": "Kitchen", "tip": "Falls all the time. Eat: the fridge, a shop, a pizza.",
+		"low": "You are hungry. Eat something.", "crit": "You are STARVING. Eat something now.",
+		"lost": ["YOU STARVED", "Six metres from a fridge. They will mention that at the funeral."],
+		"next": "Next time: the fridge, the shops across the road, or a pizza ordered at the gaming PC.",
+	},
+	"sleep": {
+		"name": "Sleep", "room": "Bedroom", "tip": "Falls while you are awake. Sleep in the bed at night, nap in it by day, or have a coffee.",
+		"low": "You are tired. Coffee, a nap, or bed.", "crit": "You can BARELY STAND. Get to the bed.",
+		"lost": ["YOU COLLAPSED", "You fell asleep standing up, and then you were not standing up."],
+		"next": "Next time: the bed from 20:00, a nap in it before that, or a coffee.",
+	},
+	"fun": {
+		"name": "Fun", "room": "Living room", "tip": "Work eats it. The TV, the console and the sofa give it back.",
+		"low": "You are miserable. Go and do something you like.", "crit": "You are about to SNAP. TV, console, sofa: now.",
+		"lost": ["YOU SNAPPED", "You stood up, said 'no', and walked out of the front door. You are still walking."],
+		"next": "Next time: the console, the TV or the sofa, before you go back to work.",
+	},
+	"job": {
+		"name": "Job", "room": "Office", "tip": "Falls from 09:00 to 17:00 whenever you are not at the computer. Working raises it and pays.",
+		"low": "The boss is wondering where you are. Go and work.", "crit": "You are about to be FIRED. Get to the computer.",
+		"lost": ["YOU'RE FIRED", "\"We've decided to go in a different direction. The direction is: without you.\""],
+		"next": "Next time: sit at the computer between 09:00 and 17:00, and run to it when the boss rings.",
+	},
 }
+## The character trait that multiplies whatever fills each bar.
+const GAIN_TRAIT := {"food": "food", "sleep": "rest", "fun": "fun", "job": "work"}
 
-var values := {"health": 100.0, "energy": 90.0, "susp": 8.0, "ill": 45.0}
-var buffs: Dictionary = {}       ## id -> absolute minute it expires
+var values: Dictionary = Cfg.START.duplicate()
 
 
 func setup_run() -> void:
-	values = {"health": 100.0, "energy": 90.0, "susp": 8.0, "ill": 45.0}
-	buffs = {}
-
-
-func new_day() -> void:
-	buffs = {}
-	buffs_changed.emit()
+	values = Cfg.START.duplicate()
 
 
 func save_state() -> Dictionary:
-	return {"values": values, "buffs": buffs}
+	return {"values": values}
 
 
 func load_state(d: Dictionary) -> void:
-	values = d.get("values", values)
-	buffs = d.get("buffs", {})
+	values = Cfg.START.duplicate()
+	for k in d.get("values", {}):
+		if values.has(k):
+			values[k] = float(d.values[k])
 
 
 func get_value(stat: String) -> float:
@@ -53,82 +63,54 @@ func get_value(stat: String) -> float:
 
 
 func add(stat: String, delta: float, reason: String = "") -> float:
-	## Apply a change to one resource. Returns the delta actually applied.
+	## Apply a change to one bar. Returns the change actually applied.
 	if not Game.time.running() or is_zero_approx(delta) or not values.has(stat):
 		return 0.0
-	var d := Game.diff()
-	if stat == "susp" and delta > 0.0:
-		delta *= float(d.susp)
-	elif (stat == "health" or stat == "energy") and delta > 0.0:
-		delta *= float(d.recover)
-	elif stat == "energy" and delta < 0.0 and has_buff("endorphins"):
-		delta *= 0.6
-	elif stat == "ill" and delta > 0.0:
-		# The more impressive you already look, the harder it is to look more so.
-		delta *= clampf(1.3 - float(values.ill) / 100.0, 0.35, 1.0)
+	if delta > 0.0:
+		delta *= Game.factor(str(GAIN_TRAIT[stat]))
 	var before: float = values[stat]
 	var after: float = clampf(before + delta, MIN, MAX)
 	var applied := after - before
 	values[stat] = after
-	if stat == "susp":
-		if applied > 0.0:
-			Game.bump("susp_gained", applied)
-		else:
-			Game.bump("susp_lost", -applied)
 	if not is_zero_approx(applied):
 		changed.emit(stat, after, applied, reason)
-	if stat == "health" and after <= MIN:
-		Game.end_run("burnout", {"reason": reason})
-	elif stat == "susp" and after >= MAX:
-		Game.end_run("fired", {"reason": reason})
+	if after <= MIN:
+		Game.lose(stat)
 	return applied
 
 
-func passive() -> void:
-	## Per-minute drift during work hours.
-	var p := Game.presence
-	# Productivity illusion fades unless something feeds it.
-	if not p.in_call:
-		var decay: float = Cfg.ILL_DECAY_DESK if p.at_desk else Cfg.ILL_DECAY
-		add("ill", -decay * (0.6 + float(values.ill) / 100.0) * Game.factor("ill_decay"), "")
-	# Staring at SynerOS is work-adjacent, and it slowly eats your soul.
-	if p.at_desk and not Game.activities.busy():
-		add("health", -Cfg.DESK_DRAIN * float(Game.diff().stress) * Game.factor("desk_drain"), "")
-	var ill: float = values.ill
-	if ill < 25.0:
-		add("susp", Cfg.SUSP_LOW_ILL, "Nobody knows what you do here")
-	elif float(values.susp) > Cfg.SUSP_FLOOR:
-		if ill > 85.0:
-			add("susp", -Cfg.SUSP_RELIEF_ILL * 2.0, "")
-		elif ill > 60.0:
-			add("susp", -Cfg.SUSP_RELIEF_ILL, "")
-	if not has_buff("fed"):
-		add("energy", -Cfg.EN_DECAY, "")
+func rates() -> Dictionary:
+	## What each bar does by itself this minute (negative = falling), as it
+	## is handed to add(): what you are doing about it comes on top.
+	var k := Game.pressure()
+	var working := Game.activities.id() == "work"
+	var out := {
+		"food": -Cfg.FOOD_DRAIN * k * Game.factor("hunger"),
+		"sleep": 0.0 if Game.activities.asleep() else -Cfg.SLEEP_DRAIN * k * Game.factor("tired"),
+		"fun": -(Cfg.FUN_DRAIN + (Cfg.FUN_WORK * Game.factor("grind") if working else 0.0)) * k,
+		"job": 0.0,
+	}
+	if Game.time.in_work_hours():
+		if working:
+			out.job = Cfg.JOB_GAIN
+		elif not Game.boss.covered():
+			out.job = -Cfg.JOB_DRAIN * k * Game.factor("slack")
+	return out
 
 
-# --- Modifiers ---------------------------------------------------------------
-
-func add_buff(id: String, minutes: int) -> void:
-	buffs[id] = Game.time.now() + minutes
-	buffs_changed.emit()
-
-
-func has_buff(id: String) -> bool:
-	return buffs.has(id)
-
-
-func remove_buff(id: String) -> void:
-	if buffs.has(id):
-		buffs.erase(id)
-		buffs_changed.emit()
+func tick() -> void:
+	## One game minute of everything falling.
+	var r := rates()
+	for stat in STATS:
+		add(stat, float(r[stat]), "")
+		if not Game.time.running():
+			return
+	if Game.activities.id() == "work":
+		Game.economy.earn(Cfg.PAY_PER_MIN * float(Game.diff().pay) * Game.factor("pay"))
+		Game.bump("worked_min")
 
 
-func tick_buffs() -> void:
-	var t := Game.time.now()
-	var gone := false
-	for id in buffs.keys():
-		if t >= int(buffs[id]):
-			buffs.erase(id)
-			gone = true
-	if gone:
-		buffs_changed.emit()
+func set_value(stat: String, v: float) -> void:
+	## Put a bar somewhere without the rules having a say (a night's sleep).
+	if values.has(stat):
+		values[stat] = clampf(v, MIN, MAX)

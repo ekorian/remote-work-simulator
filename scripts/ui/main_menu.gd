@@ -33,7 +33,7 @@ func _ready() -> void:
 	left.position = Vector2(84, 88)
 	left.custom_minimum_size = Vector2(520, 0)
 	add_child(left)
-	left.add_child(UI.pill("SYNERCORP  -  PEOPLE & CULTURE & COMPLIANCE", UI.ACCENT, 12, true))
+	left.add_child(UI.pill("A SURVIVAL GAME ABOUT WORKING FROM HOME", UI.ACCENT, 12, true))
 	left.add_child(UI.gap(1, 10))
 	var t1 := UI.title("REMOTE WORK", 82)
 	t1.add_theme_constant_override("line_spacing", -18)
@@ -45,7 +45,7 @@ func _ready() -> void:
 	t2.add_theme_constant_override("outline_size", 14)
 	t2.add_theme_color_override("font_outline_color", UI.INK)
 	left.add_child(t2)
-	var tag := UI.title("Get paid. Do nothing. Don't get caught.", 24, UI.TEXT)
+	var tag := UI.title("Eat. Sleep. Work. Don't run out of anything.", 24, UI.TEXT)
 	tag.add_theme_constant_override("outline_size", 8)
 	tag.add_theme_color_override("font_outline_color", UI.INK)
 	left.add_child(tag)
@@ -62,7 +62,7 @@ func _ready() -> void:
 	add_child(_side)
 	_side_body = UI.vbox(10)
 	_side.add_child(_side_body)
-	var ver := UI.label("v%s  -  vertical slice" % Cfg.VERSION, 12, Color(1, 1, 1, 0.55))
+	var ver := UI.label("v%s" % Cfg.VERSION, 12, Color(1, 1, 1, 0.55))
 	ver.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	ver.anchor_top = 1.0
 	ver.anchor_bottom = 1.0
@@ -81,11 +81,14 @@ func open() -> void:
 		cb.tooltip_text = Game.saves.describe(Game.saves.meta(latest))
 		_buttons.add_child(cb)
 	_buttons.add_child(_big("New Game", func(): new_game.emit(), latest == ""))
-	if latest != "":
-		_buttons.add_child(_big("Load Game", _toggle.bind("load")))
 	_buttons.add_child(_big("How to Play", _toggle.bind("how")))
 	_buttons.add_child(_big("Settings", _toggle.bind("settings")))
 	_buttons.add_child(_big("Quit", func(): quit.emit()))
+	var record := Game.saves.best()
+	if not record.is_empty():
+		var best := UI.label("Best: %s as %s%s" % [Cfg.fmt_survived(int(record.survived)), str(record.who), "  -  the whole week" if bool(record.won) else ""], 13, Color(1, 1, 1, 0.7), true)
+		_buttons.add_child(best)
+
 
 func _big(text: String, cb: Callable, primary: bool = false) -> Button:
 	var b := UI.button(text, cb, "primary" if primary else "ghost", 22)
@@ -116,22 +119,10 @@ func _toggle(mode: String) -> void:
 			_side_body.add_child(Panels.how_to_panel())
 			_side_body.add_child(UI.gap(1, 4))
 			_side_body.add_child(Panels.controls_panel())
-		"load":
-			_side_body.add_child(UI.title("Load Game", 26))
-			for e in Game.saves.list():
-				var c := UI.Clicky.new()
-				c.setup(UI.PANEL2, UI.LINE, 1, false)
-				var v := UI.vbox(1)
-				v.add_child(UI.title(str(e.name), 16))
-				v.add_child(UI.label(Game.saves.describe(e.meta), 12, UI.DIM))
-				c.add_child(v)
-				var slot: String = str(e.slot)
-				c.pressed.connect(func(): continue_game.emit(slot))
-				_side_body.add_child(c)
+	_place_side()
+	_place_side.call_deferred()         # wrapped text only knows its height once it has a width
+
+
+func _place_side() -> void:
 	_side.reset_size()
-	_side.position = Vector2(470, minf(390.0, size.y - _side.size.y - 30.0))
-
-
-# ---------------------------------------------------------------------------
-# New game: difficulty + character
-# ---------------------------------------------------------------------------
+	_side.position = Vector2(470, maxf(12.0, minf(390.0, size.y - _side.size.y - 30.0)))

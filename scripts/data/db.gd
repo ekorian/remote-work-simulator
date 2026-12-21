@@ -5,19 +5,8 @@ extends RefCounted
 ## Content is authored as Resources; nothing here is mutable game state.
 
 const ROOT := "res://resources"
-const KINDS := {
-	"npcs": "npcs", "claims": "deception", "gadgets": "gadgets", "combos": "gadgets/combos",
-	"events": "events", "dialogues": "dialogue", "tasks": "tasks", "difficulties": "balancing", "texts": "text",
-	"foods": "food", "characters": "characters",
-}
+const KINDS := {"difficulties": "balancing", "texts": "text", "foods": "food", "characters": "characters"}
 
-static var npcs: Dictionary = {}
-static var claims: Dictionary = {}
-static var gadgets: Dictionary = {}
-static var combos: Dictionary = {}
-static var events: Dictionary = {}
-static var dialogues: Dictionary = {}
-static var tasks: Dictionary = {}
 static var difficulties: Dictionary = {}
 static var texts: Dictionary = {}
 static var foods: Dictionary = {}
@@ -31,13 +20,6 @@ static func load_all(force: bool = false) -> void:
 		return
 	_loaded = true
 	errors = []
-	npcs = _load("npcs")
-	claims = _load("claims")
-	gadgets = _load("gadgets")
-	combos = _load("combos")
-	events = _load("events")
-	dialogues = _load("dialogues")
-	tasks = _load("tasks")
 	difficulties = _load("difficulties")
 	texts = _load("texts")
 	foods = _load("foods")
@@ -76,16 +58,4 @@ static func character_order() -> Array:
 	## Character ids in the order the picker shows them.
 	var ids: Array = characters.keys()
 	ids.sort_custom(func(a, b): return int(characters[a].order) < int(characters[b].order))
-	return ids
-
-
-static func gadget_order() -> Array:
-	## Gadget ids in shop order: by unlock day, then price.
-	var ids: Array = gadgets.keys()
-	ids.sort_custom(func(a, b):
-		var da: Dictionary = gadgets[a]
-		var db: Dictionary = gadgets[b]
-		if int(da.unlock_day) != int(db.unlock_day):
-			return int(da.unlock_day) < int(db.unlock_day)
-		return int(da.levels[0].price) < int(db.levels[0].price))
 	return ids

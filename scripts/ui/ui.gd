@@ -20,18 +20,9 @@ const TEAL := Color("6cb8ae")
 const INK := Color("14181a")
 const CORNER := 0.3              ## every corner is this much as round as it was drawn
 
-# SynerOS (the in-fiction corporate desktop: light, sterile)
-const OS_BG := Color("e9edf5")
-const OS_PANEL := Color("ffffff")
-const OS_SIDE := Color("243056")
-const OS_LINE := Color("d3d9e6")
-const OS_TEXT := Color("1d2440")
-const OS_DIM := Color("6b7594")
-const OS_ACCENT := Color("3b5bdb")
-const OS_SOFT := Color("f3f5fa")
 
-const STAT_COLORS := {"health": RED, "energy": ACCENT, "susp": ORANGE, "ill": BLUE}
-const STAT_ICONS := {"health": "heart", "energy": "bolt", "susp": "eye", "ill": "spark"}
+const BAR_COLORS := {"food": ORANGE, "sleep": BLUE, "fun": PURPLE, "job": ACCENT}
+const BAR_ICONS := {"food": "food", "sleep": "moon", "fun": "fun", "job": "job"}
 
 static var font_title: Font
 static var font_body: Font
@@ -216,7 +207,7 @@ static func clear(node: Node) -> void:
 
 
 static func button(text: String, cb: Callable, kind: String = "ghost", size: int = 17) -> Button:
-	## kind: primary | ghost | danger | good | os | os_ghost | os_danger
+	## kind: primary | ghost | danger | good
 	var b := Button.new()
 	b.text = text
 	b.add_theme_font_size_override("font_size", size)
@@ -233,18 +224,6 @@ static func button(text: String, cb: Callable, kind: String = "ghost", size: int
 			base = Color("7a2b3d")
 		"good":
 			base = Color("2f7d4f")
-		"os":
-			base = OS_ACCENT
-			fg = Color.WHITE
-			radius = 7
-		"os_ghost":
-			base = Color("e2e7f3")
-			fg = OS_TEXT
-			radius = 7
-		"os_danger":
-			base = Color("ffe1e5")
-			fg = Color("b3243a")
-			radius = 7
 	if kind != "ghost":
 		b.add_theme_stylebox_override("normal", sb(base, radius, 0, Color.TRANSPARENT, 12, 7))
 		b.add_theme_stylebox_override("hover", sb(base.lightened(0.1) if kind != "os_ghost" else base.darkened(0.05), radius, 0, Color.TRANSPARENT, 12, 7))
@@ -288,6 +267,17 @@ static func bar(color: Color, height: float = 12.0, max_value: float = 100.0) ->
 	return b
 
 
+static func bar_color(bar: String) -> Color:
+	## The colour of a bar: one of the four, or a habit's own.
+	if Needs.HABITS.has(bar):
+		return Needs.HABITS[bar].color
+	return BAR_COLORS.get(bar, TEXT)
+
+
+static func bar_icon(bar: String) -> String:
+	return bar if Needs.HABITS.has(bar) else str(BAR_ICONS.get(bar, "dot"))
+
+
 static func icon(name: String, size: float = 22.0, color: Color = TEXT) -> UIIcon:
 	var i := UIIcon.new()
 	i.icon = name
@@ -295,63 +285,6 @@ static func icon(name: String, size: float = 22.0, color: Color = TEXT) -> UIIco
 	i.custom_minimum_size = Vector2(size, size)
 	i.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return i
-
-
-static func avatar(who: String, size: float = 34.0) -> Control:
-	## Round initial-badge for a person.
-	var p := PanelContainer.new()
-	var col := Game.npcs.color(who)
-	p.add_theme_stylebox_override("panel", sb(col, int(size / 2.0)))
-	p.custom_minimum_size = Vector2(size, size)
-	p.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	var nm := Game.npcs.display_name(who)
-	var l := label("?" if Game.npcs.kind(who) == "stranger" else nm.substr(0, 1).to_upper(), int(size * 0.5), INK, true)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	p.add_child(l)
-	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return p
-
-
-static func choice(view: Dictionary, cb: Callable, light: bool = false, key_hint: String = "") -> Clicky:
-	## One answer button: text, class badge (REAL WORK / FAKE WORK / ...), odds.
-	var c := Clicky.new()
-	var badge: Dictionary = view.badge
-	var warn: bool = bool(badge.warn)
-	var badge_color: Color = badge.color
-	var base: Color = OS_SOFT if light else PANEL2
-	var border: Color = Color(badge_color, 0.9) if warn else (OS_LINE if light else LINE)
-	c.setup(base, border, 2 if warn else 1, light)
-	c.disabled = not bool(view.ok)
-	var row := hbox(10)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if key_hint != "":
-		row.add_child(pill(key_hint, OS_DIM if light else DIM, 12))
-	var col := vbox(3)
-	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var text_color: Color = OS_TEXT if light else TEXT
-	col.add_child(UI.wrap(str(view.text), 15, text_color))
-	var meta := hbox(6)
-	if str(badge.text) != "":
-		# On the light SynerOS background the pastel class colours need more ink.
-		meta.add_child(pill(str(badge.text), badge_color.darkened(0.38) if light and not warn else badge_color, 10, warn))
-	if float(view.odds) >= 0.0:
-		var pct := float(view.odds)
-		var oc: Color = DeceptionManager.odds_color(pct)
-		meta.add_child(pill("%s %d%%" % [DeceptionManager.odds_word(pct), int(round(pct))], oc.darkened(0.25) if light else oc, 10))
-	if float(view.get("cost", 0.0)) > 0.0:
-		meta.add_child(pill("-%d energy" % int(ceil(float(view.cost))), Color("9a7b12") if light else ACCENT, 10))
-	if not bool(view.ok):
-		meta.add_child(pill(str(view.why), Color("b3243a") if light else RED, 10))
-	if meta.get_child_count() > 0:
-		col.add_child(meta)
-	else:
-		meta.free()
-	row.add_child(col)
-	c.add_child(row)
-	if cb.is_valid():
-		c.pressed.connect(cb)
-	return c
 
 
 class Clicky:

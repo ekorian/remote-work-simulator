@@ -1,19 +1,13 @@
 extends Node
 ## Main — builds the scene tree (world + UI layers) and owns the screen flow:
-## menu -> new game -> play (desk / shop / phone / calls / pause) -> reports.
+## menu -> new game -> play -> the end, and again.
 
 var world: World
 var ui_root: Control
 var hud: Hud
-var desktop: Desktop
-var phone: PhonePanel
-var ring: RingDialog
-var call_view: CallView
-var shop: ShopPanel
 var menu: MainMenu
 var new_game: NewGameScreen
 var pause: PauseMenu
-var report: DayReport
 var results: ResultsScreen
 var story: StoryCards
 var fade: ColorRect
@@ -21,10 +15,9 @@ var day_card: VBoxContainer
 
 var state := "boot"                ## menu | setup | play
 var shots_dir := ""
-var _ring_seen := ""               ## meeting id the ring dialog already popped for
-var _pending_report: Dictionary = {}
-var _last_run := {"diff": "survivor", "look": {}, "tutorial": true}
+var _last_run := {"diff": "normal", "look": {}}
 var _amb := ""
+var _answered := 0                 ## calls picked up so far (to hear the next one)
 
 
 func _ready() -> void:
@@ -79,16 +72,9 @@ func _screen(path: String) -> Control:
 
 
 func _build_ui() -> void:
-	# The desktop and shop sit under the HUD so the stat column stays visible.
-	desktop = _screen("res://scenes/workstation/desktop.tscn")
-	shop = _screen("res://scenes/workstation/shop.tscn")
 	hud = _screen("res://scenes/ui/hud.tscn")
 	hud.world = world
 	hud.visible = false
-	phone = _screen("res://scenes/ui/phone.tscn")
-	ring = _screen("res://scenes/events/ring_dialog.tscn")
-	call_view = _screen("res://scenes/events/call_view.tscn")
-	report = _screen("res://scenes/ui/day_report.tscn")
 	results = _screen("res://scenes/ui/results.tscn")
 	story = _screen("res://scenes/ui/story_cards.tscn")
 	menu = _screen("res://scenes/main_menu/main_menu.tscn")
@@ -114,28 +100,17 @@ func _connect() -> void:
 	menu.continue_game.connect(load_run)
 	menu.quit.connect(quit_game)
 	new_game.back.connect(show_menu)
-	new_game.start.connect(start_run)
+	new_game.start.connect(func(diff: String, look: Dictionary): start_run(diff, look, true))
 	new_game.look_changed.connect(func(l: Dictionary): world.player.body.set_look(l, "casual"))
 	pause.resume.connect(close_pause)
+	pause.restart.connect(restart)
 	pause.to_menu.connect(func():
 		Game.saves.autosave()
 		show_menu()
 	)
-	pause.load_slot.connect(load_run)
-	report.done.connect(_on_report_done)
 	story.done.connect(_on_story_done)
 	results.to_menu.connect(show_menu)
-	results.again.connect(func(): start_run(str(_last_run.diff), _last_run.look, false))
-	desktop.closed.connect(_on_desktop_closed)
-	desktop.join_requested.connect(func(mid: String): join_call(mid, false))
-	shop.closed.connect(_on_shop_closed)
-	phone.closed.connect(_refresh)
-	phone.join.connect(func(mid: String): join_call(mid, true))
-	ring.join.connect(join_call)
-	ring.dismissed.connect(_refresh)
-	call_view.ended.connect(_on_call_ended)
-	hud.inbox_clicked.connect(_on_inbox_clicked)
-	hud.ring_clicked.connect(func(): open_ring(true))
+	results.again.connect(restart)
 	hud.option_chosen.connect(func(t: Interactable, opt: String):
 		world.choose(t, opt)
 		_refresh()
@@ -145,12 +120,8 @@ func _connect() -> void:
 		hud.open_menu(t)
 		_refresh()
 	)
-	Bus.request_desktop.connect(open_desktop)
-	Bus.request_shop.connect(open_shop)
-	Bus.meeting_changed.connect(_on_meeting_changed)
-	Game.workday_ended.connect(_on_workday_ended)
 	Game.run_ended.connect(_on_run_ended)
-	Game.time.phase_changed.connect(func(_p): _update_audio())
+	Bus.call_changed.connect(_on_call_changed)
 	Game.day_started.connect(func(d: int):
 		_update_audio()
 		if state == "play" and d > 0:
@@ -164,7 +135,7 @@ func _connect() -> void:
 
 func _hide_all() -> void:
 	day_card.modulate.a = 0.0
-	for c in [desktop, shop, phone, ring, call_view, report, results, menu, new_game, pause, story]:
+	for c in [results, menu, new_game, pause, story]:
 		(c as Control).visible = false
 	hud.close_menu()
 	hud.visible = false
@@ -198,24 +169,33 @@ func show_setup() -> void:
 	new_game.open()
 
 
-func start_run(diff: String, look: Dictionary, tutorial: bool) -> void:
-	_last_run = {"diff": diff, "look": look.duplicate(true), "tutorial": tutorial}
+func start_run(diff: String, look: Dictionary, intro: bool = true) -> void:
+	## A new week. `intro` shows who you are and the rules first.
+	_last_run = {"diff": diff, "look": look.duplicate(true)}
 	_hide_all()
 	_enter_play()
-	Game.new_run(diff, look, tutorial)
+	Game.new_run(diff, look)
 	Game.saves.autosave()
 	_begin_play()
-	if tutorial:
-		story.open(Game.tutor.story())          # who you are and what the job is, before anything moves
+	if intro:
+		story.open(Game.coach.story())
 		_refresh()
 	else:
-		Bus.toast.emit("Monday, 08:59. Survive until Friday 17:00. Don't work. Don't get caught.", "info")
+		Bus.toast.emit("Monday, 08:00. Keep every bar above zero until Friday, 17:00.", "info")
+
+
+func restart() -> void:
+	## The same person, the same difficulty, Monday morning again.
+	if _last_run.look.is_empty():
+		show_setup()
+		return
+	start_run(str(_last_run.diff), _last_run.look, false)
 
 
 func _on_story_done() -> void:
 	_refresh()
 	if state == "play":
-		Bus.toast.emit("Monday, 08:59. The plan: don't. Follow the yellow marker.", "tip")
+		Bus.toast.emit("Monday, 08:00. Work starts at nine. Read WHAT NOW on the right.", "tip")
 
 
 func load_run(slot: String) -> void:
@@ -225,19 +205,18 @@ func load_run(slot: String) -> void:
 		Bus.toast.emit("That save could not be loaded.", "bad")
 		show_menu()
 		return
-	_last_run = {"diff": str(Game.difficulty_id), "look": Game.player.duplicate(true), "tutorial": false}
+	_last_run = {"diff": str(Game.difficulty_id), "look": Game.player.duplicate(true)}
 	_begin_play()
-	Bus.toast.emit("Loaded: %s, %s." % [Game.time.day_name(), Cfg.fmt_time(fposmod(float(Game.time.minute), 1440.0))], "info")
+	Bus.toast.emit("%s, %s. Where were we." % [Game.time.day_name(), Cfg.fmt_time(Game.time.minute)], "info")
 
 
 func _enter_play() -> void:
 	state = "play"
+	_answered = 0
 	world.demo = false
 	world.player.body.anim = "idle"
 	world.leave_seat()
 	world.set_view("play")
-	_ring_seen = ""
-	_pending_report = {}
 
 
 func _begin_play() -> void:
@@ -247,35 +226,39 @@ func _begin_play() -> void:
 	_update_audio()
 
 
+func day_line() -> String:
+	## What the card says under the day's name.
+	var day := clampi(int(Game.time.day), 0, Cfg.LAST_DAY)
+	if day == 0:
+		return "Keep every bar above zero"
+	var faster := int(round((Game.pressure() / maxf(0.01, float(Game.diff().get("drain", 1.0))) - 1.0) * 100.0))
+	var calls := Game.boss.calls_today()
+	return "Everything falls %d%% faster  -  %d call%s today" % [faster, calls, "" if calls == 1 else "s"]
+
+
 func show_day_card() -> void:
 	## Fade in from black with the day's name: "TUESDAY - Day 2 of 5".
 	if not Game.active:
 		return
 	UI.clear(day_card)
-	var day := clampi(int(Game.time.day), 0, 4)
-	var evening: bool = str(Game.time.phase) == "evening"
+	var day := clampi(int(Game.time.day), 0, Cfg.LAST_DAY)
 	var t := UI.title(Cfg.DAYS[day].to_upper(), 96)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	day_card.add_child(t)
-	var lines := ["The plan: don't.", "They suspect nothing. Probably.", "Hump day. Stay horizontal.", "SynerWatch is watching.", "Review day. Wear a shirt."]
-	var sub_l := UI.title("Day %d of 5  -  %s" % [day + 1, "after hours" if evening else str(lines[day])], 24, UI.ACCENT)
+	var sub_l := UI.title("Day %d of %d  -  %s" % [day + 1, Cfg.LAST_DAY + 1, day_line()], 24, UI.ACCENT)
 	sub_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	day_card.add_child(sub_l)
 	fade.color.a = 1.0
 	day_card.modulate.a = 1.0
 	var tw := create_tween()
-	tw.tween_interval(0.9)
+	tw.tween_interval(1.1)
 	tw.tween_property(fade, "color:a", 0.0, 0.7)
 	tw.parallel().tween_property(day_card, "modulate:a", 0.0, 0.6)
 	Bus.sfx.emit("login")
 
 
-func overlay_blocks_desk() -> bool:
-	return ring.visible or call_view.visible or report.visible or results.visible or pause.visible or story.visible
-
-
 func overlay_open() -> bool:
-	return desktop.visible or shop.visible or ring.visible or call_view.visible or report.visible or results.visible or pause.visible or story.visible or hud.menu_open()
+	return results.visible or pause.visible or story.visible or hud.menu_open()
 
 
 func _refresh() -> void:
@@ -284,115 +267,19 @@ func _refresh() -> void:
 		return
 	world.interactive = not overlay_open()
 	_mouse()
-	Game.paused = pause.visible or call_view.visible or report.visible or results.visible or story.visible
-	hud.desk_mode = desktop.visible or shop.visible
-	hud.visible = not results.visible and not report.visible and not story.visible
-	if Game.active and Game.time.phase != "over":
-		Game.presence.set_at_desk(desktop.visible or (Game.activities.busy() and str(Game.activities.current.get("id", "")) in ["desk_nap", "work", "grind"] and bool(Game.presence.at_desk)))
+	Game.paused = pause.visible or results.visible or story.visible
+	hud.visible = not results.visible and not story.visible
 
 
 func _mouse() -> void:
 	## In the flat the mouse looks around; anywhere there is something to
-	## click (menus, SynerOS, the phone, a call) it is a pointer again.
+	## click (a menu, a list of options) it is a pointer again.
 	if DisplayServer.get_name() == "headless":
 		return
-	var look: bool = state == "play" and Game.active and not overlay_open() and not phone.visible and Game.time.phase != "over" and not Input.is_key_pressed(KEY_ALT)
+	var look: bool = state == "play" and Game.active and not overlay_open() and Game.time.phase != "over" and not Input.is_key_pressed(KEY_ALT)
 	var want := Input.MOUSE_MODE_CAPTURED if look else Input.MOUSE_MODE_VISIBLE
 	if Input.mouse_mode != want:
 		Input.mouse_mode = want
-
-
-func open_desktop(app: String = "") -> void:
-	if state != "play" or desktop.visible:
-		return
-	hud.close_menu()
-	phone.visible = false
-	desktop.open(app)
-	Game.presence.set_at_desk(true)
-	Bus.desktop_opened.emit()
-	Bus.sfx.emit("login")
-	_refresh()
-	if not Game.comms.ringing().is_empty() and not Game.comms.in_call():
-		open_ring(true)
-
-
-func _on_desktop_closed() -> void:
-	Bus.desktop_closed.emit()
-	Bus.sfx.emit("logout")
-	_refresh()
-
-
-func open_shop() -> void:
-	if state != "play":
-		return
-	hud.close_menu()
-	world.sit_at("gaming_pc", "game")
-	shop.open()
-	_refresh()
-
-
-func _on_shop_closed() -> void:
-	world.leave_seat()
-	_refresh()
-
-
-func open_ring(force: bool = false) -> void:
-	var m := Game.comms.ringing()
-	if m.is_empty() or Game.comms.in_call() or call_view.visible or report.visible:
-		return
-	if not force and (_ring_seen == str(m.id) or not Game.presence.can_notice()):
-		return
-	_ring_seen = str(m.id)
-	hud.close_menu()
-	ring.open(str(m.id))
-	_refresh()
-
-
-func join_call(mid: String, via_phone: bool) -> void:
-	ring.visible = false
-	phone.visible = false
-	if via_phone:
-		Game.home.phone_spend(10.0)
-	if not Game.comms.join(mid, via_phone):
-		_refresh()
-		return
-	call_view.start()
-	_refresh()
-
-
-func _on_call_ended() -> void:
-	_refresh()
-	if not _pending_report.is_empty() and Game.active and Game.time.phase != "over":
-		var rep := _pending_report
-		_pending_report = {}
-		_show_report(rep)
-
-
-func _on_meeting_changed(m: Dictionary) -> void:
-	if state != "play":
-		return
-	if str(m.state) == "ringing":
-		open_ring(false)
-
-
-func _on_inbox_clicked(pid: String) -> void:
-	if desktop.visible:
-		desktop.open_prompt(pid)
-	elif Game.home.phone_usable():
-		phone.open(pid)
-	else:
-		Bus.toast.emit("Your phone isn't on you. Answer at the Work Computer.", "warn")
-	_refresh()
-
-
-func toggle_phone() -> void:
-	if state != "play" or desktop.visible or call_view.visible or report.visible or pause.visible or story.visible:
-		return
-	if phone.visible:
-		phone.close()
-	else:
-		phone.open("")
-	_refresh()
 
 
 func open_pause() -> void:
@@ -407,48 +294,25 @@ func close_pause() -> void:
 	_refresh()
 
 
-func _on_workday_ended(rep: Dictionary) -> void:
-	if state != "play":
-		return
-	desktop.visible = false
-	Bus.desktop_closed.emit()
-	shop.visible = false
-	ring.visible = false
-	phone.visible = false
-	hud.close_menu()
-	if call_view.visible:
-		_pending_report = rep
-		return
-	_show_report(rep)
-
-
-func _show_report(rep: Dictionary) -> void:
-	report.show_report(rep)
-	_refresh()
-
-
-func _on_report_done() -> void:
-	if Game.active and int(Game.time.day) >= 4 and Game.time.phase != "over":
-		Game.finish_week()
-		return
-	_refresh()
-	Game.saves.autosave()
-	Bus.toast.emit("17:00. You are free. Shop, recover, then sleep to start tomorrow.", "info")
+func _on_call_changed() -> void:
+	## You picked up: you say your line, in your own voice.
+	var n := int(Game.week.get("calls_answered", 0))
+	if n > _answered and state == "play":
+		var voice := str(Game.character().get("voice", ""))
+		if Sfx.has_voice(voice):
+			Sfx.voice(voice)
+	_answered = n
 
 
 func _on_run_ended(res: Dictionary) -> void:
 	if state != "play":
 		return
-	for c in [desktop, shop, phone, ring, report, pause]:
-		(c as Control).visible = false
+	pause.visible = false
 	hud.close_menu()
-	if bool(res.won):
-		Game.saves.delete("auto")
 	_show_results.call_deferred(res)
 
 
 func _show_results(res: Dictionary) -> void:
-	call_view.visible = false
 	results.show_result(res)
 	_refresh()
 	_update_audio()
@@ -468,51 +332,29 @@ func _unhandled_input(e: InputEvent) -> void:
 		if pause.visible:
 			if not pause.back():
 				close_pause()
-		elif results.visible or report.visible or call_view.visible or story.visible:
+		elif results.visible or story.visible:
 			pass
-		elif ring.visible:
-			ring.close()
 		elif hud.menu_open():
 			hud.close_menu()
-		elif shop.visible:
-			shop.close()
-		elif phone.visible:
-			phone.close()
-		elif desktop.visible:
-			desktop.close()
 		else:
 			open_pause()
-	elif e.is_action_pressed("phone"):
-		get_viewport().set_input_as_handled()
-		toggle_phone()
-	elif e.is_action_pressed("interact") and desktop.visible and Game.activities.busy() and not overlay_blocks_desk():
-		get_viewport().set_input_as_handled()
-		Game.activities.stop()
 
 
 func _process(_delta: float) -> void:
 	if state != "play" or not Game.active:
 		return
 	_mouse()                    # (holding Alt frees the pointer to click the HUD)
-	# Keep the "at desk" flag honest while the desktop is open.
-	if desktop.visible and not bool(Game.presence.at_desk) and Game.time.phase != "over":
-		Game.presence.set_at_desk(true)
-	var busy := Game.activities.busy()
-	var act := str(Game.activities.current.get("id", "")) if busy else ""
-	Sfx.loop("typing", desktop.visible or act in ["work", "grind"], -16.0, "SFX")
-	Sfx.loop("tv_loop", act in ["tv", "console"], -14.0, "SFX")
-	# A colleague, a stranger and a meeting each ring differently.
-	var ringing := Game.comms.ringing()
-	var audible: bool = not ringing.is_empty() and not Game.comms.in_call() and (ring.visible or Game.presence.can_notice())
-	var tone := Game.comms.ring_sound(ringing) if audible else ""
-	for r in ["ring_loop", "ring_peer", "ring_weird"]:
-		Sfx.loop(r, r == tone, -10.0, "SFX")
-	Sfx.loop("snore", act in ["nap", "power_nap", "desk_nap"], -14.0, "SFX")
+	var act := Game.activities.id()
+	var live := Game.time.running() and not Game.paused
+	Sfx.loop("typing", live and act == "work", -16.0, "SFX")
+	Sfx.loop("tv_loop", live and act in ["tv", "console", "pc"], -14.0, "SFX")
+	Sfx.loop("ring_loop", live and Game.boss.ringing(), -9.0, "SFX")
+	Sfx.loop("snore", live and act == "nap", -14.0, "SFX")
 
 
 func _update_audio() -> void:
 	var want := "amb_day"
-	if state == "play" and Game.active and str(Game.time.phase) == "evening":
+	if state == "play" and Game.active and Game.time.dark():
 		want = "amb_night"
 	if want != _amb:
 		if _amb != "":

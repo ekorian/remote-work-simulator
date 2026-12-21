@@ -35,11 +35,6 @@ const PEOPLE := [
 	{"id": "walker_3", "name": "Pensioner", "path": [Vector3(-4.5, 0, 9.0), Vector3(-4.5, 0, 16.0), Vector3(-11.5, 0, 16.2), Vector3(-11.5, 0, 19.5)], "lines": "town_lines", "speed": 0.8},
 	{"id": "walker_4", "name": "Jogger", "path": [Vector3(20, 0, 9.4), Vector3(-14, 0, 9.4), Vector3(-14, 0, 15.6), Vector3(20, 0, 15.6)], "lines": "town_lines", "speed": 2.4, "loop": true},
 	{"id": "walker_5", "name": "Student", "path": [Vector3(6.5, 0, 16.2), Vector3(6.5, 0, 19.5)], "lines": "town_lines", "speed": 0.9},
-	{"id": "dave", "npc": "dave", "at": Vector3(18.6, 0.02, 21.35), "yaw": 180.0, "sit": true, "hours": [[600, 960]]},
-	{"id": "kevin", "npc": "kevin", "path": [Vector3(-13, 0, 8.8), Vector3(19, 0, 8.8)], "speed": 1.9, "hours": [[640, 675], [900, 935]]},
-	{"id": "brenda", "npc": "brenda", "at": Vector3(13.6, 0, 9.3), "yaw": 90.0, "hours": [[550, 590], [840, 870]]},
-	{"id": "martin", "npc": "martin", "at": Vector3(16.3, 0, 9.3), "yaw": -90.0, "hours": [[630, 648]]},
-	{"id": "priya", "npc": "priya", "at": Vector3(-12.6, 0, 20.4), "yaw": -90.0, "hours": [[1085, 1130]]},
 	{"id": "dealer", "name": "A Guy You Know", "at": Vector3(-15.3, 0, 15.3), "yaw": -90.0, "lines": "dealer", "shop": "dealer"},
 	{"id": "clerk_tabac", "name": "Tobacconist", "at": Vector3(-10.7, 0, 6.35), "yaw": 180.0, "lines": "clerk_tabac", "shop": "tabac"},
 ]

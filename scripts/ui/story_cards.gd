@@ -1,7 +1,7 @@
 class_name StoryCards
 extends Dim
 ## The opening: who you are and what the job is, one card at a time, before
-## Monday starts. What the cards say comes from Game.tutor.story().
+## Monday starts. What the cards say comes from Game.coach.story().
 
 signal done()
 
@@ -59,7 +59,7 @@ func _show() -> void:
 		l.modulate.a = 0.0
 		_lines.add_child(l)
 		var tw := l.create_tween()
-		tw.tween_interval(0.15 + 0.35 * n)
+		tw.tween_interval(0.1 + 0.18 * n)
 		tw.tween_property(l, "modulate:a", 1.0, 0.35)
 		n += 1
 	_next.text = "Start Monday" if _i == _cards.size() - 1 else "Next"

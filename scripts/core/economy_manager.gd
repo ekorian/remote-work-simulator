@@ -1,30 +1,30 @@
 class_name EconomyManager
 extends GameSystem
-## EconomyManager — cash, the daily salary and its bonuses, shop prices,
-## and favours (the social currency colleagues owe you).
+## EconomyManager — cash. Working pays by the minute; everything you put in
+## your mouth costs.
 
 signal money_changed(value: int, delta: int, reason: String)
-signal favors_changed(value: int)
 
 var money := Cfg.START_MONEY
-var favors := 0
-var earned := 0              ## total salary paid this week
+var earned := 0              ## total pay this week
+var _cents := 0.0            ## pay not yet a whole dollar
 
 
 func setup_run() -> void:
-	money = Cfg.START_MONEY + int(Game.character().get("traits", {}).get("cash", 0))      # some people arrive with money
-	favors = 0
+	# Some people arrive with money, and an easy week starts with more.
+	money = Cfg.START_MONEY + int(Game.character().get("traits", {}).get("cash", 0)) + int(Game.diff().get("money", 0))
 	earned = 0
+	_cents = 0.0
 
 
 func save_state() -> Dictionary:
-	return {"money": money, "favors": favors, "earned": earned}
+	return {"money": money, "earned": earned, "cents": _cents}
 
 
 func load_state(d: Dictionary) -> void:
 	money = int(d.get("money", Cfg.START_MONEY))
-	favors = int(d.get("favors", 0))
 	earned = int(d.get("earned", 0))
+	_cents = float(d.get("cents", 0.0))
 
 
 func add_money(delta: int, reason: String = "") -> void:
@@ -38,30 +38,21 @@ func can_afford(cost: int) -> bool:
 	return money >= cost
 
 
-func add_favor(delta: int) -> void:
-	favors = maxi(0, favors + delta)
-	favors_changed.emit(favors)
+func earn(amount: float) -> void:
+	## Pay for a minute of work. It lands a dollar at a time, without a fuss.
+	_cents += amount
+	var whole := int(floor(_cents))
+	if whole <= 0:
+		return
+	_cents -= float(whole)
+	earned += whole
+	Game.bump("salary", whole)
+	add_money(whole, "")
 
 
-func price(base: int) -> int:
-	## Shop price on the current difficulty, rounded to $5.
-	return int(round(float(base) * float(Game.diff().cost) / 5.0)) * 5
-
-
-func day_salary(worked_min: int, illusion: float, suspicion: float) -> Dictionary:
-	## {total, lines:[[label, amount]]} for the end-of-day payslip.
-	var total := Cfg.SALARY_BASE
-	var lines: Array = [["Base salary", Cfg.SALARY_BASE]]
-	if worked_min == 0:
-		total += Cfg.BONUS_ZERO_WORK
-		lines.append(["Zero-effort efficiency bonus", Cfg.BONUS_ZERO_WORK])
-	if illusion >= 70.0:
-		total += Cfg.BONUS_ILLUSION
-		lines.append(["Perceived-impact bonus", Cfg.BONUS_ILLUSION])
-	if suspicion >= 75.0:
-		total -= 60
-		lines.append(["Docked: 'attendance concerns'", -60])
-	return {"total": total, "lines": lines}
+func hourly() -> int:
+	## What an hour at the computer pays you right now.
+	return int(round(60.0 * Cfg.PAY_PER_MIN * float(Game.diff().pay) * Game.factor("pay")))
 
 
 func portfolio() -> int:
@@ -81,8 +72,3 @@ func portfolio() -> int:
 	else:
 		Bus.toast.emit("Your portfolio is down %d%% today. You will not be telling people." % pct, "warn")
 	return move
-
-
-func pay_salary(amount: int) -> void:
-	earned += amount
-	add_money(amount, "Salary")

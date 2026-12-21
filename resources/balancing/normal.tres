@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="DifficultyDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/difficulty_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "normal"
+display_name = "Normal"
+tag = "STANDARD"
+color = Color(0.431, 0.659, 0.812, 1)
+drain = 1.0
+ramp = 0.12
+pay = 1.0
+calls = 0
+window = 1.0
+money = 0
+desc = "The intended week. Bars fall 12% faster every day. Two calls on Monday, more by Friday."

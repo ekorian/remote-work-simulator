@@ -30,7 +30,7 @@ static func settings_panel() -> Control:
 		)
 		h.add_child(s)
 		v.add_child(h)
-	for row in [["Fullscreen", "fullscreen"], ["V-Sync", "vsync"], ["Head bob", "shake"], ["Contextual tips", "hints"]]:
+	for row in [["Fullscreen", "fullscreen"], ["V-Sync", "vsync"], ["Head bob", "shake"], ["What now", "hints"]]:
 		var h := UI.hbox(12)
 		var l := UI.label(str(row[0]), 15)
 		l.custom_minimum_size = Vector2(150, 0)
@@ -59,12 +59,11 @@ static func controls_panel() -> Control:
 	g.add_theme_constant_override("h_separation", 18)
 	g.add_theme_constant_override("v_separation", 7)
 	for row in [
-		["Mouse", "Look around"], ["W A S D / arrows", "Walk"], ["Shift", "Hurry (costs more Energy)"],
-		["E  or  left click", "Use what the crosshair is on / pick it up / stop an activity"],
-		["Left click", "Eat, drink, smoke or use what you are holding"], ["Right click", "Put it down where you are looking"], ["Q", "Throw it"],
+		["Mouse", "Look around"], ["W A S D / arrows", "Walk (Shift to hurry)"],
+		["E  or  left click", "Use what the crosshair is on / pick it up / stop what you are sat doing"],
+		["Left click", "Eat, drink or smoke what you are holding"], ["Right click", "Put it down where you are looking"], ["Q", "Throw it"],
 		["R", "Pocket what you are holding / take the next thing out"], ["1 - 8  or  wheel", "Take something out of a pocket"],
-		["1 - 9", "Pick an option or an answer (when a list is open)"], ["Tab", "Phone: answer chats and calls from anywhere"],
-		["Alt (hold)", "Free the mouse pointer"], ["Esc", "Leave the desk / close / pause"],
+		["Alt (hold)", "Free the mouse pointer"], ["Esc", "Close / pause"],
 	]:
 		g.add_child(UI.pill(str(row[0]), UI.ACCENT, 13))
 		g.add_child(UI.label(str(row[1]), 14))
@@ -73,29 +72,21 @@ static func controls_panel() -> Control:
 
 static func how_to_panel() -> Control:
 	var v := UI.vbox(9)
+	v.add_child(UI.wrap("Every bar falls all day. If one reaches zero you lose, and start again from Monday. Get to Friday, 17:00.", 15, UI.TEXT, 480.0))
 	for row in [
-		["heart", UI.RED, "Health", "Real work destroys it. So do meetings and long stretches at the desk. Leisure, food and sleep restore it. At 0 you burn out."],
-		["bolt", UI.ACCENT, "Energy", "Every lie, fake update and excuse costs Energy. Eat, drink coffee, nap."],
-		["eye", UI.ORANGE, "Suspicion", "Rises when you are visibly absent, ignore messages, miss meetings or get caught lying. At 100 you are fired."],
-		["spark", UI.BLUE, "Productivity Illusion", "How busy you LOOK. Feed it with fake updates, fake reports and emoji. High Illusion makes Suspicion fade."],
-		["moon", UI.TEAL, "Paid slacking", "Surviving is a pass. Your grade is the hours you spent on the sofa, the console and the bed between 09:00 and 17:00."],
-		["bolt", UI.GREEN, "Junk food", "It turns up around the flat every morning. Pick it up, carry it about, eat it a bite at a time for Energy. You can only eat so much at once, and the wrappers belong in a bin."],
-		["coin", UI.ACCENT, "The town", "Your front door opens onto a street: three shops, a Tabac next door, a coffee cart, a park. Buy things by looking at them. While you are out your status says Away, and a colleague who sees you during work hours may tell your manager. Lunch and evenings are safe."],
-		["smoke", Color("c9c2b0"), "Habits", "Most characters smoke, drink, or worse. Each habit is a bar that falls all day. Low: lies land worse, leisure does less and Energy leaks. Empty: it costs Health. Cigarettes, beer and the rest come from your pockets, the fridge, the Tabac and a man with a grey car. Anybody can have one; too much drink and it shows."],
-		["task", UI.TEAL, "What now", "The line under your stats always says the most useful thing to do, and a yellow point hangs over where to do it. Turn it off with Contextual tips in Settings."],
+		["food", UI.bar_color("food"), "Food  -  the kitchen", "Take something from the fridge, pick up what is lying about, buy more across the road, or order a pizza at the gaming PC. Left click eats what is in your hand."],
+		["moon", UI.bar_color("sleep"), "Sleep  -  the bedroom", "From 20:00 the bed takes you to 08:00 the next day. Before that it is a nap. Coffee helps, less each time."],
+		["fun", UI.bar_color("fun"), "Fun  -  the living room", "Work eats it. The TV, the console and the sofa give it back."],
+		["job", UI.bar_color("job"), "Job  -  the office", "From 09:00 to 17:00 it falls whenever you are not at your computer. Working raises it and pays by the minute. When the boss rings, get to the computer before the time runs out. He never rings between 12:00 and 13:00."],
+		["smoke", Color("c9c2b0"), "Habits", "Most characters smoke, drink, or worse: one more bar each, and the same rule. What fills it starts in your pocket. The Tabac next door sells cigarettes, drink and joints."],
+		["task", UI.TEAL, "What now", "The line under the bars always says the most useful thing to do, and a yellow point hangs over where to do it."],
 	]:
 		var h := UI.hbox(10)
 		h.add_child(UI.icon(str(row[0]), 26, row[1]))
 		var c := UI.vbox(0)
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		c.add_child(UI.title(str(row[2]), 17, row[1]))
-		c.add_child(UI.wrap(str(row[3]), 13, UI.DIM))
+		c.add_child(UI.wrap(str(row[3]), 13, UI.DIM, 440.0))
 		h.add_child(c)
 		v.add_child(h)
-	v.add_child(UI.wrap("Anything tagged REAL WORK in red costs Health. On Professional Unemployed it ends the run. Everything else is fair game: fake it, delegate it, excuse it, automate it, or bury it in paperwork.", 14, UI.TEXT))
 	return v
-
-
-# ---------------------------------------------------------------------------
-# Main menu
-# ---------------------------------------------------------------------------
