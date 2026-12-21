@@ -16,7 +16,7 @@ Monday. Get to Friday, 17:00.
 
 - Engine: Godot 4.7 (Forward+), typed GDScript only
 - Platforms: Linux and Windows
-- A whole week is about half an hour of play, if you get that far (worked out from the game clock; not timed with a person)
+- A whole week is roughly 35 to 50 minutes of play, if you get that far (from the game clock and the bot; not timed with a person)
 - No imported art or audio: every mesh, icon and sound is generated in code
 
 ## Run it
